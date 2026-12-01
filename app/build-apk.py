@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(dir=OUT) as workspace:
     manifest.write_text((SRC / manifest.name).read_text().replace("<manifest ", '<manifest package="com.codexbar.android" ', 1))
     run(TOOLS / "aapt2", "compile", "--dir", SRC / "res", "-o", tmp / "res.zip")
     run(TOOLS / "aapt2", "link", "-I", ANDROID, "--manifest", manifest, "--min-sdk-version", "26",
-        "--target-sdk-version", "34", "--version-code", "4", "--version-name", "1.0",
+        "--target-sdk-version", "34", "--version-code", "5", "--version-name", "1.0",
         "--java", gen, "-o", tmp / "resources.apk", tmp / "res.zip")
     run("javac", "-source", "8", "-target", "8", "-encoding", "UTF-8", "-bootclasspath", str(ANDROID) + os.pathsep + str(TOOLS / "core-lambda-stubs.jar"), "-d", classes,
         *sorted((SRC / "java").rglob("*.java")), *gen.rglob("*.java"))

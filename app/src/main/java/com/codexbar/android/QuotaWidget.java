@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -48,16 +49,24 @@ public final class QuotaWidget extends AppWidgetProvider {
         for (int id : ids) {
             boolean playing = rotation(ctx).getBoolean(String.valueOf(id), false);
             int collection = playing ? R.id.pages : R.id.windows;
+            Bundle options = manager.getAppWidgetOptions(id);
+            boolean landscape = ctx.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+            int width = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+                    : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320);
+            float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
+            int columns = width >= 20 + 4 * 90 * scale ? 4 : 3;
             int pageSize = 0;
             if (playing) {
-                int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140);
-                float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
-                pageSize = Math.max(1, Math.min(8, (int) ((height - 64 - 34 * scale) / (48 * scale))));
+                int height = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                        : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 140);
+                // Allow two lines for a window name and room for its value and countdown.
+                pageSize = Math.max(1, Math.min(8, (int) ((height - 60 - 36 * scale) / (66 * scale))));
             }
             RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-            Uri adapterKey = new Uri.Builder().scheme("codexbar").authority("sections")
-                    .appendPath(String.valueOf(id)).appendPath(String.valueOf(pageSize)).build();
-            Intent adapter = new Intent(ctx, WidgetRows.class).setData(adapterKey).putExtra("pageSize", pageSize);
+            Uri adapterKey = new Uri.Builder().scheme("codexbar").authority("grid")
+                    .appendPath(String.valueOf(id)).appendPath(String.valueOf(columns)).appendPath(String.valueOf(pageSize)).build();
+            Intent adapter = new Intent(ctx, WidgetRows.class).setData(adapterKey)
+                    .putExtra("columns", columns).putExtra("pageSize", pageSize);
             views.setRemoteAdapter(collection, adapter);
             views.setViewVisibility(R.id.windows, visible > 0 && !playing ? View.VISIBLE : View.GONE);
             views.setViewVisibility(R.id.pages, visible > 0 && playing ? View.VISIBLE : View.GONE);

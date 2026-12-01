@@ -1,11 +1,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:gravity="center_vertical" android:paddingTop="7dp" android:paddingBottom="3dp">
-    <ImageView android:id="@+id/mark" android:background="@drawable/widget_mark_bg" android:padding="3dp"
-        android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no"/>
+    android:id="@+id/cell" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:paddingHorizontal="3dp" android:paddingTop="5dp" android:paddingBottom="4dp"
+    android:background="#24BEA1EA">
+    <ImageView android:id="@+id/mark" android:background="@drawable/widget_mark_bg" android:padding="2dp"
+        android:layout_width="15dp" android:layout_height="15dp" android:importantForAccessibility="no"/>
     <TextView android:id="@+id/section_name" android:layout_width="0dp" android:layout_weight="1"
-        android:layout_height="wrap_content" android:layout_marginStart="7dp" android:textSize="14sp"
-        android:textStyle="bold" android:textColor="#F9F6FF"/>
-    <TextView android:id="@+id/page_number" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:textSize="11sp" android:textColor="#D0C8DC"/>
+        android:layout_height="wrap_content" android:layout_marginStart="3dp" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end" android:textStyle="bold" android:textColor="#F9F6FF"/>
 </LinearLayout>
