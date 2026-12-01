@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg" android:paddingHorizontal="14dp" android:paddingVertical="8dp">
+    <LinearLayout android:id="@+id/open" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <ImageView android:src="@drawable/ic_quota" android:layout_width="31dp" android:layout_height="31dp" android:importantForAccessibility="no"/>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+            android:layout_marginStart="8dp">
+            <TextView android:text="AI 配额" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:textColor="#FBF8FF"
+                android:textSize="18sp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/status" android:text="打开应用连接 Mac" android:textColor="#D0C8DC"
+                android:textSize="11sp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        </LinearLayout>
+        <ImageView android:id="@+id/rotate" android:src="@drawable/ic_play" android:tint="#DACAF5"
+            android:padding="12dp" android:contentDescription="自动轮播供应商" android:layout_width="42dp" android:layout_height="44dp"/>
+        <ImageView android:id="@+id/refresh" android:src="@drawable/ic_refresh" android:tint="#DACAF5"
+            android:padding="13dp" android:contentDescription="刷新配额" android:layout_width="44dp" android:layout_height="44dp"/>
+    </LinearLayout>
+    <ListView android:id="@+id/windows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="4dp" android:divider="@null" android:scrollbars="vertical"/>
+    <AdapterViewFlipper android:id="@+id/pages" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="4dp" android:visibility="gone"
+        android:autoStart="true" android:flipInterval="6500"/>
+    <TextView android:id="@+id/empty" android:visibility="gone" android:textColor="#E0D6EF" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+</LinearLayout>

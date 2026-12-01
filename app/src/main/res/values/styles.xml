@@ -1,0 +1,12 @@
+<resources>
+    <string name="widget_description">同一张卡片分组显示各家 AI 供应商的配额和重置倒计时，支持滑动与自动轮播</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#6451AC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F6F5F9</item>
+        <item name="android:navigationBarColor">#F6F5F9</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#F6F5F9</item>
+    </style>
+</resources>

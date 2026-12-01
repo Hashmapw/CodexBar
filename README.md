@@ -16,6 +16,8 @@ Tiny macOS 14+ menu bar app that keeps **AI coding-provider limits visible** and
 
 Also available as a [Linux desktop app](Integrations/Linux/README.md) with usage and spending windows, separate settings, desktop notifications, and an optional tray icon. On Omarchy, a native bar widget shares the desktop app’s data and follows your theme.
 
+The [Android companion](app/README.md) shows remaining quotas and reset countdowns on the home screen. It follows the providers enabled on your Mac through a [self-hosted HTTPS relay](server/README.md). Scroll through provider sections in one home-screen widget or turn on automatic rotation.
+
 <img src="docs/codexbar.png" alt="CodexBar menu popover with provider tiles, usage bars, and reset countdowns" width="520" />
 
 ## Why
