@@ -1,8 +1,46 @@
+import json
 import unittest
-from publish import snapshot
+from unittest.mock import patch
+
+from publish import main, snapshot
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_publisher_disables_real_claude_cli_only_in_reclaude_mode(self):
+        for args in ([], ["--reclaude"]):
+            with self.subTest(args=args), patch("sys.argv", ["publish.py", "host", "--cli", "/cli", *args]), \
+                    patch("publish.subprocess.run") as run:
+                run.return_value.stdout = json.dumps({"schemaVersion": 1, "generatedAt": "t", "providers": []})
+                main()
+                env = run.call_args_list[0].kwargs["env"]
+                if args:
+                    self.assertEqual(env["CLAUDE_CLI_PATH"], "/usr/bin/false")
+                else:
+                    self.assertIsNone(env)
+
+    def test_reclaude_uses_only_the_active_adapters_fresh_measurement(self):
+        win = {"kind": "session", "label": "Session", "remainingPercent": 56}
+        account = {"id": "claude-swap:2", "active": True, "identity": "private", "label": "ReClaude",
+                   "updatedAt": "2026-10-01T11:59:00Z", "windows": [win]}
+        ambient = {"id": "claude", "name": "Claude", "updatedAt": "2026-10-01T12:00:00Z",
+                   "windows": [{**win, "remainingPercent": 99}], "credits": {"remaining": 999, "unit": "USD"}}
+        source = {"schemaVersion": 1, "generatedAt": ambient["updatedAt"], "providers": [ambient]}
+        ambient["accounts"] = [{**account, "active": False}, account]
+        self.assertEqual(snapshot(source)["providers"][0]["windows"][0]["remainingPercent"], 99)
+        row, = snapshot(source, reclaude=True)["providers"]
+        self.assertEqual(row["windows"], [{**win, "resetAt": None}])
+        self.assertEqual(row["updatedAt"], account["updatedAt"])
+        self.assertNotIn("credits", row)
+        self.assertNotIn("private", str(row))
+        for accounts in (None, [], [account, account], [{**account, "active": False}],
+                         [{**account, "error": "last known"}], [{**account, "label": "Another adapter"}]):
+            with self.subTest(accounts=accounts):
+                ambient["accounts"] = accounts
+                row, = snapshot(source, reclaude=True)["providers"]
+                self.assertEqual(row["windows"], [])
+                self.assertIsNone(row["updatedAt"])
+                self.assertEqual(row["error"], "Usage unavailable")
+
     def test_config_order_visibility_reset_and_privacy(self):
         win = {"kind": "session", "label": "5h", "remainingPercent": 0, "resetAt": "1970-01-01T00:00:00Z"}
         base = {"id": "claude", "name": "Claude", "identity": {"accountEmail": "private@example.invalid"},

@@ -11,4 +11,6 @@ python3 server/install.py USER@HOST https://HOST /path/to/tls-vhost.conf --nginx
 
 用 `launchctl print "gui/$(id -u)/com.codexbar.mobile.publish"` 查看执行状态。中止上报可执行 `launchctl bootout "gui/$(id -u)/com.codexbar.mobile.publish"` 并移走对应的 LaunchAgents plist。撤销手机访问可移除 nginx 站点里的 `include /etc/codexbar-mobile/snapshot.conf;` 并测试、重载 nginx。配对文件和服务器读取令牌应私下保存。
 
+使用 ReClaude 时，先在 Mac 配置[本地配额读取](../docs/claude.md#reclaude-local-quota-cache-macos)，再给上述安装命令加上 `--reclaude`。手机会跟随 ReClaude 当前绑定的账号，保留配额原始测量时间和各窗口的重置时间。测量超过 15 分钟或当前账号无法读取时，手机显示配额暂不可用。
+
 Android 客户端和小组件见[使用说明](../app/README.md)。

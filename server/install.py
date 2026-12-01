@@ -21,6 +21,7 @@ def main():
     parser.add_argument("vhost", help="nginx config file containing a single TLS server block")
     parser.add_argument("--nginx-group", default="www-data")
     parser.add_argument("--cli", required=True, type=Path)
+    parser.add_argument("--reclaude", action="store_true", help="Use the configured ReClaude quota adapter")
     args = parser.parse_args()
     cli = args.cli.resolve(strict=True)
     origin = urlsplit(args.https_origin)
@@ -46,6 +47,8 @@ def main():
     shutil.copyfile(Path(__file__).with_name("publish.py"), publisher)
     python = shutil.which("python3")
     command = [python, str(publisher), args.ssh_host, "--cli", str(cli)]
+    if args.reclaude:
+        command.append("--reclaude")
     subprocess.run(command, check=True)
     agent = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
     agent.parent.mkdir(parents=True, exist_ok=True)

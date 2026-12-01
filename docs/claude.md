@@ -469,6 +469,39 @@ Changing a cap changes the percentage, not its rollover. A stale observation doe
 - The response shape is based on [Pane's implementation and live-shape test](https://github.com/ItsJazii/pane/blob/beb4bbfd4e7c776d970a56d254e8cce4d61154d9/src-tauri/src/providers/claude.rs#L443).
   CodexBar's fixtures validate parsing and presentation; they are not independent live Pro/Max verification.
 
+## ReClaude local quota cache (macOS)
+
+ReClaude writes a quota snapshot for the binding selected in `~/.rec/claude/current`.
+To read that snapshot from the Mac menu without launching an interactive Claude session, install the read-only
+account adapter from this checkout:
+
+```sh
+mkdir -p "$HOME/Library/Application Support/CodexBar"
+install -m 700 Scripts/reclaude_usage.py "$HOME/Library/Application Support/CodexBar/"
+```
+
+Quit CodexBar and merge these fields into the existing Claude provider in the resolved config file
+(normally `~/.config/codexbar/config.json`), then reopen the app:
+
+```json
+{
+  "id": "claude",
+  "enabled": true,
+  "source": "web",
+  "cookieSource": "off",
+  "claudeSwapEnabled": true,
+  "claudeSwapSource": "claude-swap",
+  "claudeSwapExecutablePath": "~/Library/Application Support/CodexBar/reclaude_usage.py",
+  "claudeSwapShowSingleAccount": true
+}
+```
+
+The Web source with cookies off disables the independent ambient fetch. The ReClaude account card reads
+session, weekly and model-specific limits from the selected binding's `usage.json`. A measurement older than
+15 minutes is displayed as last known. The dashboard exposes the card under the Claude provider's `accounts`;
+its separate ambient row reports unavailable. For mobile relay setup, follow `server/README.md` and
+pass `--reclaude` to select the adapter's card.
+
 ## claude-swap accounts (opt-in)
 
 The accepted multi-account design in

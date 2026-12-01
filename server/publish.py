@@ -2,10 +2,21 @@
 """Upload the Mac dashboard's configured, display-only quota windows over SSH."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 
-def snapshot(source):
+
+def active_claude_usage(provider):
+    active = [account for account in (provider.get("accounts") or [])
+              if account.get("active") is True and account.get("id", "").startswith("claude-swap:")
+              and account.get("label") == "ReClaude"]
+    if len(active) == 1 and not active[0].get("error") and active[0].get("updatedAt") and active[0].get("windows"):
+        return active[0]
+    return {"windows": [], "error": "Usage unavailable"}
+
+
+def snapshot(source, *, reclaude=False):
     """Project the versioned dashboard contract onto the mobile display fields."""
     if source.get("schemaVersion") != 1:
         raise ValueError("Unsupported dashboard schema")
@@ -13,9 +24,10 @@ def snapshot(source):
     for p in source["providers"]:
         if not p.get("enabled", True):
             continue
+        usage = active_claude_usage(p) if reclaude and p["id"] == "claude" else p
         provider = {"id": p["id"], "name": p["name"], "enabled": True,
-                    "updatedAt": p.get("updatedAt"), "windows": []}
-        for w in p["windows"]:
+                    "updatedAt": usage.get("updatedAt"), "windows": []}
+        for w in usage["windows"]:
             if w.get("idle"):
                 continue
             remaining = w.get("remainingPercent")
@@ -24,9 +36,9 @@ def snapshot(source):
             reset = w.get("resetAt")
             provider["windows"].append({"kind": w["kind"], "label": w["label"], "remainingPercent": remaining,
                                         "resetAt": reset if reset and not reset.startswith("1970-") else None})
-        if p.get("credits"):
-            provider["credits"] = {k: p["credits"][k] for k in ("remaining", "unit")}
-        if p.get("error"):
+        if usage.get("credits"):
+            provider["credits"] = {k: usage["credits"][k] for k in ("remaining", "unit")}
+        if usage.get("error"):
             provider["error"] = "Usage unavailable"
         providers.append(provider)
     return {"schemaVersion": 1, "generatedAt": source["generatedAt"], "staleAfterSeconds": 900,
@@ -54,10 +66,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", help="Existing trusted SSH host, e.g. ubuntu@your-host")
     parser.add_argument("--cli", required=True, type=Path, help="Path to CodexBarCLI")
+    parser.add_argument("--reclaude", action="store_true", help="Use the active ReClaude adapter account for Claude")
     args = parser.parse_args()
+    # Prevent the publisher from starting the real Claude CLI if the GUI source changes.
+    env = {**os.environ, "CLAUDE_CLI_PATH": "/usr/bin/false"} if args.reclaude else None
     result = subprocess.run([str(args.cli), "dashboard", "--no-cost", "--identity", "redacted", "--timeout", "45"],
-                            stdout=subprocess.PIPE, check=True, timeout=65)
-    data = json.dumps(snapshot(json.loads(result.stdout)), ensure_ascii=False, allow_nan=False)
+                            env=env, stdout=subprocess.PIPE, check=True, timeout=65)
+    data = json.dumps(snapshot(json.loads(result.stdout), reclaude=args.reclaude), ensure_ascii=False, allow_nan=False)
     subprocess.run(["/usr/bin/ssh", "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
                     "-oConnectTimeout=8", "-oForwardAgent=no", "--", args.host, PUBLISH],
                    input=data.encode(), check=True, timeout=30)
