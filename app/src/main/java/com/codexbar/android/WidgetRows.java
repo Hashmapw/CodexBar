@@ -38,8 +38,11 @@ public final class WidgetRows extends RemoteViewsService {
 
             public void onDataSetChanged() {
                 QuotaStore store = new QuotaStore(WidgetRows.this);
-                Set<String> custom = QuotaWidget.widgetProviders(WidgetRows.this, widgetId);
-                List<Dashboard.Provider> providers = store.visibleProviders(store.dashboard(), custom);
+                WidgetPolicy policy = new WidgetPolicy(WidgetRows.this);
+                WidgetPolicy.ScopeConfig cfg = policy.effective(QuotaWidget.KIND_FULL, widgetId);
+                List<Dashboard.Provider> ordered = WidgetPolicy.orderedProviders(
+                        store.dashboard(), cfg, store.hidden(), true);
+                List<Dashboard.Provider> providers = WidgetPolicy.filterFullRows(ordered, cfg);
                 QuotaStyle.WidgetPalette pal = QuotaStyle.widgetPalette(
                         getApplicationContext(), QuotaWidget.widgetTheme(WidgetRows.this, widgetId));
                 long now = System.currentTimeMillis();

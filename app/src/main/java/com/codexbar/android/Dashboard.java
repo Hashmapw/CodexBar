@@ -46,13 +46,13 @@ final class Dashboard {
     static final class FeaturedReset {
         final Provider provider;
         final Row row;
-        final boolean weekly;
-        FeaturedReset(Provider provider, Row row, boolean weekly) {
+        final String customTitle;
+        FeaturedReset(Provider provider, Row row, String customTitle) {
             this.provider = provider;
             this.row = row;
-            this.weekly = weekly;
+            this.customTitle = customTitle;
         }
-        String title() { return weekly ? "周限重置" : "下次重置"; }
+        String title() { return customTitle; }
     }
 
     static boolean isWeekly(String raw) {
@@ -62,8 +62,26 @@ final class Dashboard {
                 || lower.equals("每周") || lower.endsWith("· 每周") || lower.endsWith(" 每周");
     }
 
-    // Prefer the earliest upcoming weekly window across visible providers; fall back to any upcoming window.
     static FeaturedReset pickFeaturedReset(List<Provider> visibleProviders, long now) {
+        return pickFeaturedReset(visibleProviders, now, WidgetPolicy.HERO_WEEKLY);
+    }
+
+    static FeaturedReset pickFeaturedReset(List<Provider> visibleProviders, long now, int heroMode) {
+        if (heroMode == WidgetPolicy.HERO_HIDDEN) return null;
+        if (heroMode == WidgetPolicy.HERO_BINDING) {
+            Provider minP = null;
+            Row minR = null;
+            for (Provider p : visibleProviders) {
+                for (Row r : p.rows) {
+                    if (!Double.isFinite(r.percent)) continue;
+                    if (minR == null || r.percent < minR.percent) {
+                        minR = r;
+                        minP = p;
+                    }
+                }
+            }
+            if (minR != null && minR.reset > now) return new FeaturedReset(minP, minR, "最紧缺配额");
+        }
         Provider weeklyProvider = null, anyProvider = null;
         Row weeklyRow = null, anyRow = null;
         for (Provider provider : visibleProviders) {
@@ -79,8 +97,11 @@ final class Dashboard {
                 }
             }
         }
-        if (weeklyRow != null) return new FeaturedReset(weeklyProvider, weeklyRow, true);
-        if (anyRow != null) return new FeaturedReset(anyProvider, anyRow, false);
+        if (heroMode == WidgetPolicy.HERO_SOONEST && anyRow != null) {
+            return new FeaturedReset(anyProvider, anyRow, isWeekly(anyRow.label) ? "周限重置" : "下次重置");
+        }
+        if (weeklyRow != null) return new FeaturedReset(weeklyProvider, weeklyRow, "周限重置");
+        if (anyRow != null) return new FeaturedReset(anyProvider, anyRow, "下次重置");
         return null;
     }
 

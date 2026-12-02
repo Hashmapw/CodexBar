@@ -255,7 +255,7 @@ public final class DashboardActivity extends Activity {
             refresh.setAlpha(syncing ? 0.45f : 1f);
             top.addView(refresh, dp(42), dp(42));
             space(top, 7);
-            top.addView(iconButton(R.drawable.ic_widget, "桌面卡片中心", pal, this::widgetStudio), dp(42), dp(42));
+            top.addView(iconButton(R.drawable.ic_widget, "卡片显示设置", pal, this::openWidgetSettings), dp(42), dp(42));
             space(top, 7);
         }
         top.addView(iconButton(R.drawable.ic_settings, "连接设置", pal, this::connection), dp(42), dp(42));
@@ -268,15 +268,18 @@ public final class DashboardActivity extends Activity {
         }
 
         Dashboard data = store.dashboard();
+        WidgetPolicy policy = new WidgetPolicy(this);
+        policy.recordKnownWindows(data);
         List<Dashboard.Provider> visibleProviders = store.visibleProviders(data, null);
         long now = System.currentTimeMillis();
 
-        // Hero Reset Card (defaults to Weekly reset; falls back to earliest upcoming reset)
-        Dashboard.FeaturedReset featured = Dashboard.pickFeaturedReset(visibleProviders, now);
+        // Hero Reset Card (respects configurable heroMode: weekly / soonest / binding / hidden)
+        int heroMode = policy.heroMode();
+        Dashboard.FeaturedReset featured = Dashboard.pickFeaturedReset(visibleProviders, now, heroMode);
         if (featured != null) {
-            resetHeroCard(featured, data, visibleProviders, now, pal);
+            resetHeroCard(featured, heroMode, policy, data, visibleProviders, now, pal);
             space(content, 16);
-        } else if (!data.providers.isEmpty()) {
+        } else if (!data.providers.isEmpty() && heroMode != WidgetPolicy.HERO_HIDDEN) {
             summaryBanner(data, visibleProviders, pal);
             space(content, 16);
         }
@@ -288,7 +291,7 @@ public final class DashboardActivity extends Activity {
         cardBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
         cardBtn.addView(icon(R.drawable.ic_widget, pal.accent), dp(15), dp(15));
         space(cardBtn, 5);
-        cardBtn.addView(text("OPPO 桌面卡片", 12.5f, pal.accent, true));
+        cardBtn.addView(text("卡片与显示设置", 12.5f, pal.accent, true));
         tappable(cardBtn, shape(pal.accentSoft, 12), pal.ripple, this::widgetStudio);
         section.addView(cardBtn);
         content.addView(section);
@@ -313,8 +316,12 @@ public final class DashboardActivity extends Activity {
         }
     }
 
-    private void resetHeroCard(Dashboard.FeaturedReset featured, Dashboard allData,
-            List<Dashboard.Provider> visible, long now, QuotaStyle.AppPalette pal) {
+    private void openWidgetSettings() {
+        startActivity(new Intent(this, WidgetSettingsActivity.class));
+    }
+
+    private void resetHeroCard(Dashboard.FeaturedReset featured, int heroMode, WidgetPolicy policy,
+            Dashboard allData, List<Dashboard.Provider> visible, long now, QuotaStyle.AppPalette pal) {
         LinearLayout hero = vertical(0);
         hero.setBackground(heroBackground(pal));
         hero.setPadding(dp(20), dp(18), dp(18), dp(16));
@@ -324,10 +331,15 @@ public final class DashboardActivity extends Activity {
 
         LinearLayout badge = line();
         badge.setPadding(dp(9), dp(4), dp(10), dp(4));
-        badge.setBackground(shape(0x24FFFFFF, 10));
         badge.addView(icon(R.drawable.ic_clock, 0xffA7F3D0), dp(13.5f), dp(13.5f));
         space(badge, 5);
-        badge.addView(text(featured.title(), 12f, 0xffECFDF5, true));
+        badge.addView(text(featured.title() + " ▾", 12f, 0xffECFDF5, true));
+        tappable(badge, shape(0x28FFFFFF, 10), 0x33ffffff, () -> {
+            int next = (heroMode + 1) % 3;
+            policy.setHeroMode(next);
+            Toast.makeText(this, "顶部大卡切换为：" + WidgetPolicy.heroModeName(next), Toast.LENGTH_SHORT).show();
+            render();
+        });
         LinearLayout badgeWrap = line();
         badgeWrap.addView(badge);
         info.addView(badgeWrap);
@@ -631,7 +643,13 @@ public final class DashboardActivity extends Activity {
         space(sheet, 14);
         sheet.addView(text("OPPO / ColorOS 桌面卡片", 20, pal.ink, true));
         space(sheet, 4);
-        sheet.addView(text("原生适配水生圆角、深浅色模式与 2×2 / 4×2 叠放卡片。桌面长按卡片可点「编辑」单独指定服务。", 12.5f, pal.muted, false));
+        sheet.addView(text("可为 2×2、4×2、4×3 每个尺寸分别配置各 Agent 的显示窗口、排序与翻页/轮播策略，实时生效无需重装。", 12.5f, pal.muted, false));
+
+        space(sheet, 14);
+        primaryButton(sheet, "自定义各尺寸卡片与各 Agent 显示行为", pal, () -> {
+            dialog.dismiss();
+            openWidgetSettings();
+        });
 
         space(sheet, 16);
         sheet.addView(text("默认卡片外观", 12.5f, pal.muted, true));

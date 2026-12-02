@@ -51,10 +51,6 @@ public class QuotaWidget extends AppWidgetProvider {
         return specific >= 0 ? specific : defaultTheme(ctx);
     }
 
-    static Set<String> widgetProviders(Context ctx, int id) {
-        return configPrefs(ctx).getStringSet("providers_" + id, Collections.emptySet());
-    }
-
     private static int[] collectIds(Context ctx, AppWidgetManager manager) {
         Class<?>[] classes = new Class<?>[]{QuotaWidget.class, QuotaMediumWidget.class, QuotaCompactWidget.class};
         List<Integer> list = new ArrayList<>();
@@ -112,7 +108,6 @@ public class QuotaWidget extends AppWidgetProvider {
         }
     }
 
-    // Use human-readable "X 天 Y 小时" for multi-day resets and live Chronometer within 24 hours.
     static void bindCountdown(RemoteViews views, int timerId, int detailId, Dashboard.Row row,
             long now, QuotaStyle.WidgetPalette pal, boolean explicitColors) {
         if (explicitColors) {
@@ -148,26 +143,21 @@ public class QuotaWidget extends AppWidgetProvider {
 
     static void render(Context ctx) {
         AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
-        int[] ids = collectIds(ctx, manager);
-        if (ids.length == 0) return;
         QuotaStore store = new QuotaStore(ctx);
         Dashboard data = store.dashboard();
+        WidgetPolicy policy = new WidgetPolicy(ctx);
+        policy.recordKnownWindows(data);
+
+        int[] ids = collectIds(ctx, manager);
+        if (ids.length == 0) return;
+
         long next = Long.MAX_VALUE, now = System.currentTimeMillis();
         PendingIntent open = PendingIntent.getActivity(ctx, 0, new Intent(ctx, DashboardActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent refreshIntent = store.endpoint().isEmpty() ? open : broadcast(ctx, REFRESH, 0, 1);
+        Set<String> globalHidden = store.hidden();
 
         for (int id : ids) {
-            List<Dashboard.Provider> providers = store.visibleProviders(data, widgetProviders(ctx, id));
-            for (Dashboard.Provider p : providers) {
-                for (Dashboard.Row r : p.rows) {
-                    if (r.reset > now) {
-                        next = Math.min(next, r.reset);
-                        if (r.reset - DAY_MS > now) next = Math.min(next, r.reset - DAY_MS);
-                    }
-                }
-            }
-            QuotaStyle.WidgetPalette pal = QuotaStyle.widgetPalette(ctx, widgetTheme(ctx, id));
             Bundle options = manager.getAppWidgetOptions(id);
             boolean landscape = ctx.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
             int width = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
@@ -177,12 +167,24 @@ public class QuotaWidget extends AppWidgetProvider {
             int kind = detectKind(ctx, manager, id);
             if (kind == KIND_FULL && width < 205 && height < 175) kind = KIND_COMPACT;
 
+            WidgetPolicy.ScopeConfig cfg = policy.effective(kind, id);
+            List<Dashboard.Provider> providers = WidgetPolicy.orderedProviders(data, cfg, globalHidden, true);
+            for (Dashboard.Provider p : providers) {
+                for (Dashboard.Row r : p.rows) {
+                    if (r.reset > now) {
+                        next = Math.min(next, r.reset);
+                        if (r.reset - DAY_MS > now) next = Math.min(next, r.reset - DAY_MS);
+                    }
+                }
+            }
+            QuotaStyle.WidgetPalette pal = QuotaStyle.widgetPalette(ctx, widgetTheme(ctx, id));
+
             if (kind == KIND_COMPACT) {
-                manager.updateAppWidget(id, buildCompact(ctx, id, store, providers, pal, open, refreshIntent, now));
+                manager.updateAppWidget(id, buildCompact(ctx, id, store, providers, cfg, pal, open, refreshIntent, now));
             } else if (kind == KIND_MEDIUM) {
-                manager.updateAppWidget(id, buildMedium(ctx, id, width, store, data, providers, pal, open, refreshIntent, now));
+                manager.updateAppWidget(id, buildMedium(ctx, id, width, store, data, providers, cfg, pal, open, refreshIntent, now));
             } else {
-                updateFull(ctx, manager, id, width, height, store, data, providers, pal, open, refreshIntent);
+                updateFull(ctx, manager, id, width, height, store, data, providers, cfg, pal, open, refreshIntent);
             }
         }
 
@@ -200,7 +202,8 @@ public class QuotaWidget extends AppWidgetProvider {
     };
 
     private static RemoteViews buildCompact(Context ctx, int id, QuotaStore store, List<Dashboard.Provider> providers,
-            QuotaStyle.WidgetPalette pal, PendingIntent open, PendingIntent refreshIntent, long now) {
+            WidgetPolicy.ScopeConfig cfg, QuotaStyle.WidgetPalette pal, PendingIntent open,
+            PendingIntent refreshIntent, long now) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_compact);
         boolean explicit = pal.mode != QuotaStyle.THEME_AUTO;
         if (explicit) {
@@ -227,17 +230,25 @@ public class QuotaWidget extends AppWidgetProvider {
             return views;
         }
         views.setViewVisibility(R.id.empty, View.GONE);
+        int perPage = cfg.maxRows >= 2 && cfg.maxRows <= 4 ? cfg.maxRows : 4;
 
-        // Single-provider focus mode: show up to 4 windows of that provider.
+        // Single-provider focus mode: show up to perPage visible windows of that provider.
         if (providers.size() == 1) {
             Dashboard.Provider p = providers.get(0);
+            WidgetPolicy.AgentRule rule = cfg.agent(p.id);
+            List<Dashboard.Row> visibleRows = new ArrayList<>();
+            for (Dashboard.Row r : p.rows) {
+                if (!rule.hiddenWindows.contains(r.label)) visibleRows.add(r);
+            }
+            if (visibleRows.isEmpty()) visibleRows = p.rows;
             views.setTextViewText(R.id.header_title, p.name);
             views.setViewVisibility(R.id.pager_box, View.GONE);
+            int limit = Math.min(perPage, visibleRows.size());
             for (int i = 0; i < 4; i++) {
-                if (i < p.rows.size()) {
+                if (i < limit) {
                     views.setViewVisibility(COMPACT_IDS[i][0], View.VISIBLE);
                     views.setOnClickPendingIntent(COMPACT_IDS[i][0], open);
-                    Dashboard.Row r = p.rows.get(i);
+                    Dashboard.Row r = visibleRows.get(i);
                     bindCompactSlot(views, i, p, r, QuotaStyle.label(r.label), pal, explicit, now);
                 } else {
                     views.setViewVisibility(COMPACT_IDS[i][0], View.GONE);
@@ -246,11 +257,10 @@ public class QuotaWidget extends AppWidgetProvider {
             return views;
         }
 
-        // Multi-agent overview: show up to 4 Agents per page in a compact 2x2 stack.
+        // Multi-agent overview: show up to perPage Agents per page using each Agent's configured rule.
         views.setTextViewText(R.id.header_title, "AI 配额");
-        int perPage = 4;
-        int totalPages = (providers.size() + perPage - 1) / perPage;
-        int page = Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0)));
+        int totalPages = cfg.paging ? (providers.size() + perPage - 1) / perPage : 1;
+        int page = cfg.paging ? Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0))) : 0;
         if (totalPages > 1) {
             views.setViewVisibility(R.id.pager_box, View.VISIBLE);
             views.setTextViewText(R.id.page_label, (page + 1) + "/" + totalPages);
@@ -274,7 +284,7 @@ public class QuotaWidget extends AppWidgetProvider {
                 continue;
             }
             Dashboard.Provider p = providers.get(idx);
-            Dashboard.Row r = Dashboard.primaryRow(p, now);
+            Dashboard.Row r = WidgetPolicy.resolvePrimary(p, cfg, now);
             String title = compactSlotTitle(p, r);
             views.setViewVisibility(slotId, View.VISIBLE);
             views.setOnClickPendingIntent(slotId, open);
@@ -352,8 +362,8 @@ public class QuotaWidget extends AppWidgetProvider {
     };
 
     private static RemoteViews buildMedium(Context ctx, int id, int width, QuotaStore store, Dashboard data,
-            List<Dashboard.Provider> providers, QuotaStyle.WidgetPalette pal, PendingIntent open,
-            PendingIntent refreshIntent, long now) {
+            List<Dashboard.Provider> providers, WidgetPolicy.ScopeConfig cfg, QuotaStyle.WidgetPalette pal,
+            PendingIntent open, PendingIntent refreshIntent, long now) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_medium);
         boolean explicit = pal.mode != QuotaStyle.THEME_AUTO;
         if (explicit) {
@@ -384,10 +394,10 @@ public class QuotaWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.cards_row, View.VISIBLE);
 
         float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
-        int maxCols = width >= 325 * scale ? 3 : 2;
+        int maxCols = cfg.columns >= 2 && cfg.columns <= 3 ? cfg.columns : (width >= 325 * scale ? 3 : 2);
         int cols = Math.min(maxCols, providers.size());
-        int totalPages = (providers.size() + cols - 1) / cols;
-        int page = Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0)));
+        int totalPages = cfg.paging ? (providers.size() + cols - 1) / cols : 1;
+        int page = cfg.paging ? Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0))) : 0;
         if (totalPages > 1) {
             views.setViewVisibility(R.id.pager_box, View.VISIBLE);
             views.setTextViewText(R.id.page_label, (page + 1) + "/" + totalPages);
@@ -410,8 +420,8 @@ public class QuotaWidget extends AppWidgetProvider {
                 continue;
             }
             Dashboard.Provider p = providers.get(idx);
-            Dashboard.Row r0 = Dashboard.primaryRow(p, now);
-            Dashboard.Row r1 = Dashboard.secondaryRow(p, r0);
+            Dashboard.Row r0 = WidgetPolicy.resolvePrimary(p, cfg, now);
+            Dashboard.Row r1 = WidgetPolicy.resolveSecondary(p, r0, cfg, now);
             views.setViewVisibility(slot[0], View.VISIBLE);
             views.setOnClickPendingIntent(slot[0], open);
             if (explicit) {
@@ -443,15 +453,20 @@ public class QuotaWidget extends AppWidgetProvider {
     }
 
     private static void updateFull(Context ctx, AppWidgetManager manager, int id, int width, int height,
-            QuotaStore store, Dashboard data, List<Dashboard.Provider> providers, QuotaStyle.WidgetPalette pal,
-            PendingIntent open, PendingIntent refreshIntent) {
-        boolean playing = configPrefs(ctx).getBoolean(String.valueOf(id), false);
+            QuotaStore store, Dashboard data, List<Dashboard.Provider> providers, WidgetPolicy.ScopeConfig cfg,
+            QuotaStyle.WidgetPalette pal, PendingIntent open, PendingIntent refreshIntent) {
+        SharedPreferences prefs = configPrefs(ctx);
+        boolean playing = prefs.contains(String.valueOf(id)) ? prefs.getBoolean(String.valueOf(id), false) : cfg.autoFlip;
         int collection = playing ? R.id.pages : R.id.windows;
         float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
-        int columns = width >= 355 * scale ? 4 : (width >= 245 * scale ? 3 : 2);
+        int columns = cfg.columns >= 2 && cfg.columns <= 4
+                ? cfg.columns
+                : (width >= 355 * scale ? 4 : (width >= 245 * scale ? 3 : 2));
         int pageSize = 0;
         if (playing) {
-            pageSize = Math.max(1, Math.min(6, (int) ((height - 54 - 30 * scale) / (68 * scale))));
+            pageSize = cfg.maxRows >= 1 && cfg.maxRows <= 4
+                    ? cfg.maxRows
+                    : Math.max(1, Math.min(6, (int) ((height - 54 - 30 * scale) / (68 * scale))));
         }
 
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget);
@@ -500,7 +515,9 @@ public class QuotaWidget extends AppWidgetProvider {
         if (ROTATE.equals(action) && ownsWidget(ctx, id)) {
             String key = String.valueOf(id);
             SharedPreferences prefs = configPrefs(ctx);
-            prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+            boolean defaultFlip = new WidgetPolicy(ctx).effective(KIND_FULL, id).autoFlip;
+            boolean current = prefs.contains(key) ? prefs.getBoolean(key, false) : defaultFlip;
+            prefs.edit().putBoolean(key, !current).apply();
             render(ctx);
         } else if ((PREV_PAGE.equals(action) || NEXT_PAGE.equals(action)) && ownsWidget(ctx, id)) {
             SharedPreferences prefs = configPrefs(ctx);
@@ -529,11 +546,13 @@ public class QuotaWidget extends AppWidgetProvider {
 
     @Override public void onDeleted(Context ctx, int[] ids) {
         SharedPreferences.Editor edit = configPrefs(ctx).edit();
+        WidgetPolicy policy = new WidgetPolicy(ctx);
         for (int id : ids) {
             edit.remove(String.valueOf(id))
                     .remove("page_" + id)
                     .remove("theme_" + id)
                     .remove("providers_" + id);
+            policy.removeWidget(id);
         }
         edit.apply();
     }
