@@ -18,6 +18,7 @@ import android.widget.RemoteViews;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class QuotaWidget extends AppWidgetProvider {
@@ -274,14 +275,37 @@ public class QuotaWidget extends AppWidgetProvider {
             }
             Dashboard.Provider p = providers.get(idx);
             Dashboard.Row r = Dashboard.primaryRow(p, now);
-            String title = providers.size() == 2 && r != null && !r.value.isEmpty()
-                    ? p.name + " · " + QuotaStyle.label(r.label)
-                    : p.name;
+            String title = compactSlotTitle(p, r);
             views.setViewVisibility(slotId, View.VISIBLE);
             views.setOnClickPendingIntent(slotId, open);
             bindCompactSlot(views, i, p, r, title, pal, explicit, now);
         }
         return views;
+    }
+
+    static String compactSlotTitle(Dashboard.Provider p, Dashboard.Row row) {
+        if (row == null || row.value.isEmpty()) return p.name;
+        String raw = row.label == null ? "" : row.label.trim();
+        String lower = raw.toLowerCase(Locale.ROOT);
+        if ("antigravity".equalsIgnoreCase(p.id)) {
+            String bucket = raw.replace("Claude/GPT", "Claude")
+                    .replace(" 5-hour", " · 5h")
+                    .replace(" weekly", " · 周")
+                    .replace(" only", "");
+            return bucket.isEmpty() ? "Antigravity" : bucket;
+        }
+        String tag;
+        if (lower.equals("5-hour")) tag = "5h";
+        else if (lower.equals("session")) tag = "会话";
+        else if (lower.equals("weekly")) tag = "周";
+        else if (lower.equals("credits")) tag = "积分";
+        else {
+            tag = raw.replace("Claude/GPT", "Claude")
+                    .replace(" 5-hour", " 5h")
+                    .replace(" weekly", " 周")
+                    .replace(" only", "");
+        }
+        return tag.isEmpty() ? p.name : p.name + " · " + tag;
     }
 
     private static void bindCompactSlot(RemoteViews views, int idx, Dashboard.Provider p, Dashboard.Row row,

@@ -15,10 +15,10 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <ImageView android:src="@drawable/brand_codex" android:background="@drawable/widget_mark_bg" android:padding="1dp"
                 android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
-            <TextView android:text="Codex" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            <TextView android:text="Codex · 5h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
-            <TextView android:text="↻4天2h" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:text="↻2:14:00" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:text="84%" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
@@ -33,12 +33,12 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <ImageView android:src="@drawable/brand_claude" android:background="@drawable/widget_mark_bg" android:padding="1dp"
                 android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
-            <TextView android:text="Claude" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            <TextView android:text="Claude · 会话" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
-            <TextView android:text="↻2天6h" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:text="↻1:42:00" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
-            <TextView android:text="62%" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:text="46%" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
         </LinearLayout>
@@ -51,10 +51,10 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <ImageView android:src="@drawable/brand_antigravity" android:background="@drawable/widget_mark_bg" android:padding="1dp"
                 android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
-            <TextView android:text="Antigravity" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            <TextView android:text="Gemini · 5h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
-            <TextView android:text="↻5天1h" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:text="↻3:10:00" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:text="76%" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
@@ -69,7 +69,7 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <ImageView android:src="@drawable/brand_cursor" android:background="@drawable/widget_mark_bg" android:padding="1dp"
                 android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
-            <TextView android:text="Cursor" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            <TextView android:text="Cursor · 周" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                 android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             <TextView android:text="↻5天1h" android:layout_width="wrap_content" android:layout_height="wrap_content"

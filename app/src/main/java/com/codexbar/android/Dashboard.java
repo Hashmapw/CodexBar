@@ -84,28 +84,41 @@ final class Dashboard {
         return null;
     }
 
-    // Choose a provider's primary window for compact/medium widgets using the same weekly-first rule.
+    static boolean isGemini5Hour(String raw) {
+        if (raw == null) return false;
+        String lower = raw.trim().toLowerCase(Locale.ROOT);
+        return lower.contains("gemini") && (lower.contains("5-hour") || lower.contains("5h") || !isWeekly(lower));
+    }
+
+    // Widget headline selection:
+    // - Antigravity defaults to Gemini 5-hour when present;
+    // - Other providers select the binding lane (lowest remaining percent; ties keep natural order where 5h/session is first).
     static Row primaryRow(Provider provider, long now) {
         if (provider == null || provider.rows.isEmpty()) return null;
-        Row weeklyActive = null, weeklyAny = null, upcomingAny = null, finiteAny = null;
-        for (Row row : provider.rows) {
-            if (Double.isFinite(row.percent)) {
-                if (finiteAny == null) finiteAny = row;
-                if (isWeekly(row.label)) {
-                    if (weeklyAny == null) weeklyAny = row;
-                    if (row.reset > now && (weeklyActive == null || row.reset < weeklyActive.reset)) weeklyActive = row;
-                }
-                if (row.reset > now && (upcomingAny == null || row.reset < upcomingAny.reset)) upcomingAny = row;
+        if ("antigravity".equalsIgnoreCase(provider.id)) {
+            for (Row row : provider.rows) {
+                if (Double.isFinite(row.percent) && isGemini5Hour(row.label)) return row;
             }
         }
-        if (weeklyActive != null) return weeklyActive;
-        if (weeklyAny != null) return weeklyAny;
-        if (upcomingAny != null) return upcomingAny;
-        return finiteAny != null ? finiteAny : provider.rows.get(0);
+        Row binding = null;
+        for (Row row : provider.rows) {
+            if (!Double.isFinite(row.percent)) continue;
+            if (binding == null || row.percent < binding.percent) {
+                binding = row;
+            }
+        }
+        return binding != null ? binding : provider.rows.get(0);
     }
 
     static Row secondaryRow(Provider provider, Row primary) {
         if (provider == null) return null;
+        Row tightestPercent = null;
+        for (Row row : provider.rows) {
+            if (row != primary && Double.isFinite(row.percent)) {
+                if (tightestPercent == null || row.percent < tightestPercent.percent) tightestPercent = row;
+            }
+        }
+        if (tightestPercent != null) return tightestPercent;
         for (Row row : provider.rows) {
             if (row != primary && !row.value.isEmpty()) return row;
         }

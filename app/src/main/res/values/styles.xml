@@ -1,7 +1,7 @@
 <resources>
     <string name="widget_desc_full">多栏分组显示 AI 供应商配额、进度条与重置倒计时，支持滑动与自动轮播（推荐 4×3 / 4×4）</string>
     <string name="widget_desc_medium">OPPO 4×2 横向双栏/三栏桌面卡片，直观展示核心配额进度与倒计时，支持叠放卡片</string>
-    <string name="widget_desc_compact">OPPO 2×2 紧凑方形卡片，同屏容纳多达 4 款 Agent 的周限余量、进度条与重置时间，支持叠放卡片</string>
+    <string name="widget_desc_compact">OPPO 2×2 紧凑方形卡片，同屏展示 4 款 Agent 最紧缺配额（Antigravity 默认 Gemini 5h），支持叠放卡片</string>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorAccent">#4F46E5</item>

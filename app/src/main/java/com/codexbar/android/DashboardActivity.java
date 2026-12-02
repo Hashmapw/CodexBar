@@ -651,7 +651,7 @@ public final class DashboardActivity extends Activity {
             space(sheet, 18);
             sheet.addView(text("一键添加到桌面", 12.5f, pal.muted, true));
             space(sheet, 8);
-            addPinCardRow(sheet, "2×2 紧凑方形卡（4 Agent）", "同屏紧凑显示多达 4 款服务的周限进度与倒计时，支持 2×2 叠放",
+            addPinCardRow(sheet, "2×2 紧凑方形卡（4 Agent）", "自动展示各服务最紧缺窗口（Antigravity 默认 Gemini 5h），支持叠放",
                     QuotaCompactWidget.class, manager, dialog, pal);
             space(sheet, 8);
             addPinCardRow(sheet, "4×2 横向双栏/三栏卡", "并排对比多项服务周限与会话额度，支持 4×2 叠放",
