@@ -6,7 +6,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
 
-// The 40 segments encode the remaining fraction. Exact values live in accessible text above the dial.
+// Smooth rounded-cap radial gauge encoding remaining quota; exact numeric text sits inside for accessibility.
 final class QuotaRing extends View {
     private final double percent;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -14,23 +14,25 @@ final class QuotaRing extends View {
 
     QuotaRing(Context context, double percent) {
         super(context);
-        this.percent = percent;
+        this.percent = Math.max(0, Math.min(100, percent));
         paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
+
     @Override protected void onDraw(Canvas canvas) {
         float size = Math.min(getWidth(), getHeight());
-        float inset = size * 0.065f;
+        float stroke = size * 0.082f;
+        float inset = stroke * 0.85f;
         bounds.set(inset, inset, getWidth() - inset, getHeight() - inset);
-        paint.setStrokeWidth(size * 0.065f);
-        for (int i = 0; i < 40; i++) {
-            paint.setColor(0xff544968);
-            canvas.drawArc(bounds, -90 + 9 * i, 6.7f, false, paint);
-            float fill = (float) Math.max(0, Math.min(1, percent * 0.4 - i));
-            if (fill > 0) {
-                paint.setColor(0xffdfc5ff);
-                canvas.drawArc(bounds, -90 + 9 * i, 6.7f * fill, false, paint);
-            }
+        paint.setStrokeWidth(stroke);
+        paint.setColor(0x28FFFFFF);
+        canvas.drawArc(bounds, 0f, 360f, false, paint);
+        if (percent > 0) {
+            int activeColor = percent < 10 ? 0xffFDA4AF : (percent < 25 ? 0xffFCD34D : 0xff6EE7B7);
+            paint.setColor(activeColor);
+            float sweep = Math.max(4f, (float) (360.0 * percent / 100.0));
+            canvas.drawArc(bounds, -90f, sweep, false, paint);
         }
     }
 }

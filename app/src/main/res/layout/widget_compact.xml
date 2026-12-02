@@ -1,0 +1,158 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg"
+    android:paddingHorizontal="9dp" android:paddingTop="7.5dp" android:paddingBottom="7.5dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/open" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:src="@drawable/ic_quota" android:layout_width="15dp" android:layout_height="15dp"
+                android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/header_title" android:text="AI 配额" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:layout_marginStart="4dp" android:maxLines="1" android:ellipsize="end"
+                android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/pager_box" android:visibility="gone" android:layout_width="wrap_content"
+            android:layout_height="20dp" android:gravity="center_vertical" android:background="@drawable/widget_pill_auto"
+            android:paddingHorizontal="1dp" android:layout_marginEnd="3dp">
+            <ImageView android:id="@+id/prev_page" android:src="@drawable/ic_chevron_left" android:tint="@color/w_icon_tint"
+                android:padding="3.5dp" android:contentDescription="上一页" android:layout_width="18dp" android:layout_height="18dp"/>
+            <TextView android:id="@+id/page_label" android:text="1/2" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <ImageView android:id="@+id/next_page" android:src="@drawable/ic_chevron_right" android:tint="@color/w_icon_tint"
+                android:padding="3.5dp" android:contentDescription="下一页" android:layout_width="18dp" android:layout_height="18dp"/>
+        </LinearLayout>
+        <ImageView android:id="@+id/refresh" android:src="@drawable/ic_refresh" android:tint="@color/w_icon_tint"
+            android:background="@drawable/widget_pill_auto" android:padding="3.5dp" android:contentDescription="刷新配额"
+            android:layout_width="20dp" android:layout_height="20dp"/>
+    </LinearLayout>
+
+    <TextView android:id="@+id/empty" android:visibility="gone" android:gravity="center"
+        android:text="点此连接 CodexBar" android:textSize="11.5sp" android:textColor="@color/w_muted"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+
+    <LinearLayout android:id="@+id/slot0" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="vertical"
+        android:gravity="center_vertical" android:background="@drawable/widget_cell_auto"
+        android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:id="@+id/s0_mark" android:background="@drawable/widget_mark_bg" android:padding="1dp"
+                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/s0_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="3.5dp" android:maxLines="1" android:ellipsize="end"
+                android:textSize="10sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+            <Chronometer android:id="@+id/s0_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s0_detail" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s0_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_value" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <ProgressBar android:id="@+id/s0_ok" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar android:id="@+id/s0_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
+        <ProgressBar android:id="@+id/s0_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/slot1" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="3dp" android:orientation="vertical"
+        android:gravity="center_vertical" android:background="@drawable/widget_cell_auto"
+        android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:id="@+id/s1_mark" android:background="@drawable/widget_mark_bg" android:padding="1dp"
+                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/s1_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="3.5dp" android:maxLines="1" android:ellipsize="end"
+                android:textSize="10sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+            <Chronometer android:id="@+id/s1_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s1_detail" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s1_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_value" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <ProgressBar android:id="@+id/s1_ok" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar android:id="@+id/s1_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
+        <ProgressBar android:id="@+id/s1_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/slot2" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="3dp" android:orientation="vertical"
+        android:gravity="center_vertical" android:background="@drawable/widget_cell_auto"
+        android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:id="@+id/s2_mark" android:background="@drawable/widget_mark_bg" android:padding="1dp"
+                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/s2_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="3.5dp" android:maxLines="1" android:ellipsize="end"
+                android:textSize="10sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+            <Chronometer android:id="@+id/s2_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s2_detail" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s2_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_value" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <ProgressBar android:id="@+id/s2_ok" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar android:id="@+id/s2_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
+        <ProgressBar android:id="@+id/s2_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/slot3" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="3dp" android:orientation="vertical"
+        android:gravity="center_vertical" android:background="@drawable/widget_cell_auto"
+        android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:id="@+id/s3_mark" android:background="@drawable/widget_mark_bg" android:padding="1dp"
+                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/s3_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="3.5dp" android:maxLines="1" android:ellipsize="end"
+                android:textSize="10sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+            <Chronometer android:id="@+id/s3_timer" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s3_detail" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="3dp" android:maxLines="1" android:textSize="8.5sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/s3_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                android:textColor="@color/w_value" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <ProgressBar android:id="@+id/s3_ok" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar android:id="@+id/s3_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
+        <ProgressBar android:id="@+id/s3_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="2dp"
+            android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+    </LinearLayout>
+</LinearLayout>

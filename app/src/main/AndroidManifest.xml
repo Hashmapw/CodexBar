@@ -2,17 +2,41 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <application android:label="CodexBar" android:icon="@drawable/ic_quota" android:allowBackup="false"
-        android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
+    <application android:label="CodexBar" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/AppTheme">
         <activity android:name=".DashboardActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".WidgetConfigActivity" android:exported="true" android:theme="@style/SheetTheme"
+            android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
         <service android:name=".QuotaJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
         <service android:name=".WidgetRows" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
-        <receiver android:name=".QuotaWidget" android:exported="false" android:label="CodexBar · AI 配额">
+        <receiver android:name=".QuotaCompactWidget" android:exported="true" android:label="CodexBar · 2×2 速览">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quota_widget_compact"/>
+        </receiver>
+        <receiver android:name=".QuotaMediumWidget" android:exported="true" android:label="CodexBar · 4×2 双栏">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quota_widget_medium"/>
+        </receiver>
+        <receiver android:name=".QuotaWidget" android:exported="true" android:label="CodexBar · AI 配额">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>

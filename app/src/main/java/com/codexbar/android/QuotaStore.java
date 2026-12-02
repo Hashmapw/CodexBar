@@ -14,7 +14,9 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import javax.crypto.Cipher;
@@ -31,7 +33,25 @@ final class QuotaStore {
     QuotaStore(Context context) { prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     Dashboard dashboard() { return Dashboard.read(prefs.getString("cache", "")); }
     String endpoint() { return prefs.getString("endpoint", ""); }
+    String lastError() { return prefs.getString("error", ""); }
     Set<String> hidden() { return prefs.getStringSet("hidden", Collections.emptySet()); }
+
+    List<Dashboard.Provider> visibleProviders(Dashboard data, Set<String> onlyIds) {
+        Set<String> hidden = hidden();
+        List<Dashboard.Provider> out = new ArrayList<>();
+        for (Dashboard.Provider p : data.providers) {
+            if (onlyIds != null && !onlyIds.isEmpty()) {
+                if (onlyIds.contains(p.id)) out.add(p);
+            } else if (!hidden.contains(p.id)) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    boolean isStale(Dashboard data) {
+        return data.generatedAt > 0 && (System.currentTimeMillis() - data.generatedAt) / 1000 > data.staleSeconds;
+    }
 
     String status(Dashboard data) {
         String error = prefs.getString("error", "");
@@ -41,8 +61,7 @@ final class QuotaStore {
         }
         String stamp = Dashboard.time(data.generatedAt);
         if (!error.isEmpty()) return error + " · 缓存 " + stamp;
-        boolean stale = (System.currentTimeMillis() - data.generatedAt) / 1000 > data.staleSeconds;
-        return (stale ? "上次数据 " : "已更新 ") + stamp;
+        return (isStale(data) ? "上次数据 " : "已同步 ") + stamp;
     }
 
     static URI address(String raw) {

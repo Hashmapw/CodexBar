@@ -1,0 +1,12 @@
+<resources>
+    <color name="app_bg">#F4F6FB</color>
+    <color name="w_bg_start">#FCFDFF</color>
+    <color name="w_bg_end">#F4F6FB</color>
+    <color name="w_cell">#ECF0F8</color>
+    <color name="w_pill">#E4E9F4</color>
+    <color name="w_ink">#171A24</color>
+    <color name="w_muted">#636B7E</color>
+    <color name="w_value">#171A24</color>
+    <color name="w_icon_tint">#3D4558</color>
+    <color name="w_mark_bg">#FFFFFF</color>
+</resources>

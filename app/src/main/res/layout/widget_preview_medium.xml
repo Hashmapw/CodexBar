@@ -1,0 +1,69 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg"
+    android:paddingHorizontal="12dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <ImageView android:src="@drawable/ic_quota" android:layout_width="20dp" android:layout_height="20dp"
+            android:importantForAccessibility="no"/>
+        <TextView android:text="AI 配额" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="6dp" android:textSize="13.5sp" android:textStyle="bold" android:textColor="@color/w_ink"/>
+        <TextView android:text="已更新 · 实时同步" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="7dp" android:textSize="10.5sp" android:textColor="@color/w_muted"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="7dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:orientation="vertical" android:background="@drawable/widget_cell_auto" android:paddingHorizontal="9dp" android:paddingVertical="6dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <ImageView android:src="@drawable/brand_codex" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
+                    android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no"/>
+                <TextView android:text="Codex" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp" android:textSize="11.5sp" android:textStyle="bold" android:textColor="@color/w_ink"/>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
+                <TextView android:text="每周" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:textSize="10sp" android:textColor="@color/w_muted"/>
+                <TextView android:text="84%" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_value"/>
+            </LinearLayout>
+            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp"
+                android:layout_marginTop="2.5dp" android:max="1000" android:progress="840" android:progressDrawable="@drawable/widget_prog_ok"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3.5dp">
+                <TextView android:text="5 小时" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:textSize="9.5sp" android:textColor="@color/w_muted"/>
+                <TextView android:text="92%" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="10.5sp" android:textStyle="bold" android:textColor="@color/w_ink"/>
+            </LinearLayout>
+            <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
+            <TextView android:text="↻ 3天 14小时" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="9.5sp" android:textColor="@color/w_muted"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="6dp"
+            android:orientation="vertical" android:background="@drawable/widget_cell_auto" android:paddingHorizontal="9dp" android:paddingVertical="6dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <ImageView android:src="@drawable/brand_claude" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
+                    android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no"/>
+                <TextView android:text="Claude" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp" android:textSize="11.5sp" android:textStyle="bold" android:textColor="@color/w_ink"/>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
+                <TextView android:text="每周" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:textSize="10sp" android:textColor="@color/w_muted"/>
+                <TextView android:text="62%" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_value"/>
+            </LinearLayout>
+            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp"
+                android:layout_marginTop="2.5dp" android:max="1000" android:progress="620" android:progressDrawable="@drawable/widget_prog_ok"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3.5dp">
+                <TextView android:text="会话" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:textSize="9.5sp" android:textColor="@color/w_muted"/>
+                <TextView android:text="45%" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="10.5sp" android:textStyle="bold" android:textColor="@color/w_ink"/>
+            </LinearLayout>
+            <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
+            <TextView android:text="↻ 2天 06小时" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="9.5sp" android:textColor="@color/w_muted"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

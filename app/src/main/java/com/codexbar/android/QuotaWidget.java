@@ -4,6 +4,7 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -11,96 +12,485 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
-public final class QuotaWidget extends AppWidgetProvider {
+public class QuotaWidget extends AppWidgetProvider {
     private static final String REFRESH = "com.codexbar.android.REFRESH";
     private static final String RESET = "com.codexbar.android.RESET";
     private static final String ROTATE = "com.codexbar.android.ROTATE";
+    private static final String PREV_PAGE = "com.codexbar.android.PREV_PAGE";
+    private static final String NEXT_PAGE = "com.codexbar.android.NEXT_PAGE";
+    private static final long DAY_MS = 86_400_000L;
 
-    private static SharedPreferences rotation(Context ctx) {
+    static final int KIND_COMPACT = 1;
+    static final int KIND_MEDIUM = 2;
+    static final int KIND_FULL = 3;
+
+    static SharedPreferences configPrefs(Context ctx) {
         return ctx.getSharedPreferences("widget-rotation", Context.MODE_PRIVATE);
     }
 
-    private static PendingIntent broadcast(Context ctx, String action, int id) {
+    static int defaultTheme(Context ctx) {
+        return configPrefs(ctx).getInt("default_theme", QuotaStyle.THEME_AUTO);
+    }
+
+    static void setDefaultTheme(Context ctx, int mode) {
+        configPrefs(ctx).edit().putInt("default_theme", mode).apply();
+    }
+
+    static int widgetTheme(Context ctx, int id) {
+        SharedPreferences prefs = configPrefs(ctx);
+        int specific = prefs.getInt("theme_" + id, -1);
+        return specific >= 0 ? specific : defaultTheme(ctx);
+    }
+
+    static Set<String> widgetProviders(Context ctx, int id) {
+        return configPrefs(ctx).getStringSet("providers_" + id, Collections.emptySet());
+    }
+
+    private static int[] collectIds(Context ctx, AppWidgetManager manager) {
+        Class<?>[] classes = new Class<?>[]{QuotaWidget.class, QuotaMediumWidget.class, QuotaCompactWidget.class};
+        List<Integer> list = new ArrayList<>();
+        for (Class<?> cls : classes) {
+            for (int id : manager.getAppWidgetIds(new ComponentName(ctx, cls))) list.add(id);
+        }
+        int[] out = new int[list.size()];
+        for (int i = 0; i < list.size(); i++) out[i] = list.get(i);
+        return out;
+    }
+
+    private static boolean ownsWidget(Context ctx, int id) {
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return false;
+        AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
+        for (int existing : collectIds(ctx, manager)) {
+            if (existing == id) return true;
+        }
+        return false;
+    }
+
+    static int detectKind(Context ctx, AppWidgetManager manager, int id) {
+        AppWidgetProviderInfo info = manager.getAppWidgetInfo(id);
+        if (info != null && info.provider != null) {
+            String cls = info.provider.getClassName();
+            if (QuotaCompactWidget.class.getName().equals(cls)) return KIND_COMPACT;
+            if (QuotaMediumWidget.class.getName().equals(cls)) return KIND_MEDIUM;
+        }
+        return KIND_FULL;
+    }
+
+    private static PendingIntent broadcast(Context ctx, String action, int id, int slot) {
         Intent intent = new Intent(ctx, QuotaWidget.class).setAction(action)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
-        return PendingIntent.getBroadcast(ctx, id, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getBroadcast(ctx, id * 16 + slot, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static void bindBars(RemoteViews views, int okId, int warnId, int critId, double percent) {
+        if (!Double.isFinite(percent)) {
+            views.setViewVisibility(okId, View.GONE);
+            views.setViewVisibility(warnId, View.GONE);
+            views.setViewVisibility(critId, View.GONE);
+            return;
+        }
+        int progress = (int) Math.round(Math.max(0, Math.min(100, percent)) * 10);
+        int active = percent < 10 ? critId : (percent < 25 ? warnId : okId);
+        int[] all = new int[]{okId, warnId, critId};
+        for (int bar : all) {
+            if (bar == active) {
+                views.setViewVisibility(bar, View.VISIBLE);
+                views.setProgressBar(bar, 1000, progress, false);
+            } else {
+                views.setViewVisibility(bar, View.GONE);
+            }
+        }
+    }
+
+    // Use human-readable "X 天 Y 小时" for multi-day resets and live Chronometer within 24 hours.
+    static void bindCountdown(RemoteViews views, int timerId, int detailId, Dashboard.Row row,
+            long now, QuotaStyle.WidgetPalette pal, boolean explicitColors) {
+        if (explicitColors) {
+            views.setTextColor(timerId, pal.muted);
+            views.setTextColor(detailId, pal.muted);
+        }
+        long rem = row != null ? row.reset - now : 0;
+        boolean liveTimer = row != null && rem > 0 && rem < DAY_MS;
+        views.setViewVisibility(timerId, liveTimer ? View.VISIBLE : View.GONE);
+        String detail = "";
+        if (row != null && !liveTimer) {
+            detail = rem >= DAY_MS ? "↻ " + Dashboard.resetCountdown(row, now) : Dashboard.resetLabel(row, now);
+        }
+        views.setViewVisibility(detailId, !liveTimer && !detail.isEmpty() ? View.VISIBLE : View.GONE);
+        views.setTextViewText(detailId, detail);
+        if (liveTimer) {
+            views.setChronometerCountDown(timerId, true);
+            views.setChronometer(timerId, SystemClock.elapsedRealtime() + rem, "↻ %s", true);
+            views.setContentDescription(timerId, "重置时间 " + Dashboard.time(row.reset));
+        }
+    }
+
+    private static void applyValueColor(RemoteViews views, int viewId, double percent,
+            QuotaStyle.WidgetPalette pal, boolean forceExplicit) {
+        if (Double.isFinite(percent) && percent < 10) {
+            views.setTextColor(viewId, pal.mode == QuotaStyle.THEME_AUTO ? 0xffE53935 : pal.critValue);
+        } else if (Double.isFinite(percent) && percent < 25) {
+            views.setTextColor(viewId, pal.mode == QuotaStyle.THEME_AUTO ? 0xffE07B00 : pal.warnValue);
+        } else if (forceExplicit || pal.mode != QuotaStyle.THEME_AUTO) {
+            views.setTextColor(viewId, pal.value);
+        }
     }
 
     static void render(Context ctx) {
         AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(ctx, QuotaWidget.class));
+        int[] ids = collectIds(ctx, manager);
         if (ids.length == 0) return;
         QuotaStore store = new QuotaStore(ctx);
         Dashboard data = store.dashboard();
-        Set<String> hidden = store.hidden();
-        int visible = 0;
         long next = Long.MAX_VALUE, now = System.currentTimeMillis();
-        for (Dashboard.Provider provider : data.providers) {
-            if (hidden.contains(provider.id)) continue;
-            visible++;
-            for (Dashboard.Row row : provider.rows) if (row.reset > now) next = Math.min(next, row.reset);
-        }
         PendingIntent open = PendingIntent.getActivity(ctx, 0, new Intent(ctx, DashboardActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent refreshIntent = store.endpoint().isEmpty() ? open : broadcast(ctx, REFRESH, 0, 1);
+
         for (int id : ids) {
-            boolean playing = rotation(ctx).getBoolean(String.valueOf(id), false);
-            int collection = playing ? R.id.pages : R.id.windows;
+            List<Dashboard.Provider> providers = store.visibleProviders(data, widgetProviders(ctx, id));
+            for (Dashboard.Provider p : providers) {
+                for (Dashboard.Row r : p.rows) {
+                    if (r.reset > now) {
+                        next = Math.min(next, r.reset);
+                        if (r.reset - DAY_MS > now) next = Math.min(next, r.reset - DAY_MS);
+                    }
+                }
+            }
+            QuotaStyle.WidgetPalette pal = QuotaStyle.widgetPalette(ctx, widgetTheme(ctx, id));
             Bundle options = manager.getAppWidgetOptions(id);
             boolean landscape = ctx.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
             int width = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
-                    : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320);
-            float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
-            int columns = width >= 20 + 4 * 90 * scale ? 4 : 3;
-            int pageSize = 0;
-            if (playing) {
-                int height = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
-                        : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 140);
-                // Allow two lines for a window name and room for its value and countdown.
-                pageSize = Math.max(1, Math.min(8, (int) ((height - 60 - 36 * scale) / (66 * scale))));
+                    : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280);
+            int height = options.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                    : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180);
+            int kind = detectKind(ctx, manager, id);
+            if (kind == KIND_FULL && width < 205 && height < 175) kind = KIND_COMPACT;
+
+            if (kind == KIND_COMPACT) {
+                manager.updateAppWidget(id, buildCompact(ctx, id, store, providers, pal, open, refreshIntent, now));
+            } else if (kind == KIND_MEDIUM) {
+                manager.updateAppWidget(id, buildMedium(ctx, id, width, store, data, providers, pal, open, refreshIntent, now));
+            } else {
+                updateFull(ctx, manager, id, width, height, store, data, providers, pal, open, refreshIntent);
             }
-            RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-            Uri adapterKey = new Uri.Builder().scheme("codexbar").authority("grid")
-                    .appendPath(String.valueOf(id)).appendPath(String.valueOf(columns)).appendPath(String.valueOf(pageSize)).build();
-            Intent adapter = new Intent(ctx, WidgetRows.class).setData(adapterKey)
-                    .putExtra("columns", columns).putExtra("pageSize", pageSize);
-            views.setRemoteAdapter(collection, adapter);
-            views.setViewVisibility(R.id.windows, visible > 0 && !playing ? View.VISIBLE : View.GONE);
-            views.setViewVisibility(R.id.pages, visible > 0 && playing ? View.VISIBLE : View.GONE);
-            views.setViewVisibility(R.id.empty, visible == 0 ? View.VISIBLE : View.GONE);
-            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "点此连接 CodexBar" : "暂无可见配额 · 打开应用查看");
-            views.setTextViewText(R.id.status, store.status(data));
-            views.setImageViewResource(R.id.rotate, playing ? R.drawable.ic_pause : R.drawable.ic_play);
-            views.setContentDescription(R.id.rotate, playing ? "暂停轮播并返回列表" : "自动轮播供应商");
-            views.setOnClickPendingIntent(R.id.open, open);
-            views.setOnClickPendingIntent(R.id.empty, open);
-            views.setOnClickPendingIntent(R.id.rotate, broadcast(ctx, ROTATE, id));
-            views.setOnClickPendingIntent(R.id.refresh, store.endpoint().isEmpty() ? open : broadcast(ctx, REFRESH, 0));
-            manager.updateAppWidget(id, views);
-            manager.notifyAppWidgetViewDataChanged(id, collection);
         }
+
         AlarmManager alarms = ctx.getSystemService(AlarmManager.class);
-        PendingIntent alarm = broadcast(ctx, RESET, 0);
+        PendingIntent alarm = broadcast(ctx, RESET, 0, 2);
         if (next == Long.MAX_VALUE) alarms.cancel(alarm);
         else alarms.set(AlarmManager.RTC, next + 1000, alarm);
+    }
+
+    private static final int[][] COMPACT_IDS = new int[][]{
+        {R.id.slot0, R.id.s0_mark, R.id.s0_name, R.id.s0_val, R.id.s0_ok, R.id.s0_warn, R.id.s0_crit, R.id.s0_timer, R.id.s0_detail},
+        {R.id.slot1, R.id.s1_mark, R.id.s1_name, R.id.s1_val, R.id.s1_ok, R.id.s1_warn, R.id.s1_crit, R.id.s1_timer, R.id.s1_detail},
+        {R.id.slot2, R.id.s2_mark, R.id.s2_name, R.id.s2_val, R.id.s2_ok, R.id.s2_warn, R.id.s2_crit, R.id.s2_timer, R.id.s2_detail},
+        {R.id.slot3, R.id.s3_mark, R.id.s3_name, R.id.s3_val, R.id.s3_ok, R.id.s3_warn, R.id.s3_crit, R.id.s3_timer, R.id.s3_detail}
+    };
+
+    private static RemoteViews buildCompact(Context ctx, int id, QuotaStore store, List<Dashboard.Provider> providers,
+            QuotaStyle.WidgetPalette pal, PendingIntent open, PendingIntent refreshIntent, long now) {
+        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_compact);
+        boolean explicit = pal.mode != QuotaStyle.THEME_AUTO;
+        if (explicit) {
+            views.setInt(android.R.id.background, "setBackgroundResource", pal.bgRes);
+            views.setTextColor(R.id.header_title, pal.ink);
+            views.setInt(R.id.refresh, "setBackgroundResource", pal.pillRes);
+            views.setInt(R.id.refresh, "setColorFilter", pal.iconTint);
+            views.setInt(R.id.pager_box, "setBackgroundResource", pal.pillRes);
+            views.setInt(R.id.prev_page, "setColorFilter", pal.iconTint);
+            views.setInt(R.id.next_page, "setColorFilter", pal.iconTint);
+            views.setTextColor(R.id.page_label, pal.muted);
+        }
+        views.setOnClickPendingIntent(R.id.open, open);
+        views.setOnClickPendingIntent(R.id.empty, open);
+        views.setOnClickPendingIntent(R.id.refresh, refreshIntent);
+
+        if (providers.isEmpty()) {
+            views.setTextViewText(R.id.header_title, "AI 配额");
+            views.setViewVisibility(R.id.empty, View.VISIBLE);
+            views.setViewVisibility(R.id.pager_box, View.GONE);
+            for (int[] slot : COMPACT_IDS) views.setViewVisibility(slot[0], View.GONE);
+            if (explicit) views.setTextColor(R.id.empty, pal.muted);
+            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "点此连接 CodexBar" : "暂无可见配额");
+            return views;
+        }
+        views.setViewVisibility(R.id.empty, View.GONE);
+
+        // Single-provider focus mode: show up to 4 windows of that provider.
+        if (providers.size() == 1) {
+            Dashboard.Provider p = providers.get(0);
+            views.setTextViewText(R.id.header_title, p.name);
+            views.setViewVisibility(R.id.pager_box, View.GONE);
+            for (int i = 0; i < 4; i++) {
+                if (i < p.rows.size()) {
+                    views.setViewVisibility(COMPACT_IDS[i][0], View.VISIBLE);
+                    views.setOnClickPendingIntent(COMPACT_IDS[i][0], open);
+                    Dashboard.Row r = p.rows.get(i);
+                    bindCompactSlot(views, i, p, r, QuotaStyle.label(r.label), pal, explicit, now);
+                } else {
+                    views.setViewVisibility(COMPACT_IDS[i][0], View.GONE);
+                }
+            }
+            return views;
+        }
+
+        // Multi-agent overview: show up to 4 Agents per page in a compact 2x2 stack.
+        views.setTextViewText(R.id.header_title, "AI 配额");
+        int perPage = 4;
+        int totalPages = (providers.size() + perPage - 1) / perPage;
+        int page = Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0)));
+        if (totalPages > 1) {
+            views.setViewVisibility(R.id.pager_box, View.VISIBLE);
+            views.setTextViewText(R.id.page_label, (page + 1) + "/" + totalPages);
+            views.setOnClickPendingIntent(R.id.prev_page, broadcast(ctx, PREV_PAGE, id, 3));
+            views.setOnClickPendingIntent(R.id.next_page, broadcast(ctx, NEXT_PAGE, id, 4));
+        } else {
+            views.setViewVisibility(R.id.pager_box, View.GONE);
+        }
+
+        int start = page * perPage;
+        int slotsOnCard = Math.min(perPage, providers.size());
+        for (int i = 0; i < 4; i++) {
+            int slotId = COMPACT_IDS[i][0];
+            if (i >= slotsOnCard) {
+                views.setViewVisibility(slotId, View.GONE);
+                continue;
+            }
+            int idx = start + i;
+            if (idx >= providers.size()) {
+                views.setViewVisibility(slotId, View.INVISIBLE);
+                continue;
+            }
+            Dashboard.Provider p = providers.get(idx);
+            Dashboard.Row r = Dashboard.primaryRow(p, now);
+            String title = providers.size() == 2 && r != null && !r.value.isEmpty()
+                    ? p.name + " · " + QuotaStyle.label(r.label)
+                    : p.name;
+            views.setViewVisibility(slotId, View.VISIBLE);
+            views.setOnClickPendingIntent(slotId, open);
+            bindCompactSlot(views, i, p, r, title, pal, explicit, now);
+        }
+        return views;
+    }
+
+    private static void bindCompactSlot(RemoteViews views, int idx, Dashboard.Provider p, Dashboard.Row row,
+            String title, QuotaStyle.WidgetPalette pal, boolean explicit, long now) {
+        int[] ids = COMPACT_IDS[idx];
+        if (explicit) {
+            views.setInt(ids[0], "setBackgroundResource", pal.cellRes);
+            views.setTextColor(ids[2], pal.ink);
+            views.setTextColor(ids[7], pal.muted);
+            views.setTextColor(ids[8], pal.muted);
+        }
+        views.setImageViewResource(ids[1], QuotaStyle.mark(p.id));
+        views.setTextViewText(ids[2], title);
+        String val = row != null ? row.value : "";
+        views.setTextViewText(ids[3], val);
+        views.setViewVisibility(ids[3], val.isEmpty() ? View.GONE : View.VISIBLE);
+        applyValueColor(views, ids[3], row != null ? row.percent : Double.NaN, pal, false);
+        bindBars(views, ids[4], ids[5], ids[6], row != null ? row.percent : Double.NaN);
+
+        long rem = row != null ? row.reset - now : 0;
+        boolean liveTimer = row != null && rem > 0 && rem < DAY_MS;
+        views.setViewVisibility(ids[7], liveTimer ? View.VISIBLE : View.GONE);
+        String shortText = "";
+        if (row != null && !liveTimer) {
+            String compact = Dashboard.compactCountdown(row, now);
+            if (!compact.isEmpty()) shortText = rem >= DAY_MS ? "↻" + compact : compact;
+        }
+        views.setViewVisibility(ids[8], !liveTimer && !shortText.isEmpty() ? View.VISIBLE : View.GONE);
+        views.setTextViewText(ids[8], shortText);
+        if (liveTimer) {
+            views.setChronometerCountDown(ids[7], true);
+            views.setChronometer(ids[7], SystemClock.elapsedRealtime() + rem, "↻%s", true);
+            views.setContentDescription(ids[7], "重置时间 " + Dashboard.time(row.reset));
+        }
+    }
+
+    private static final int[][] MED_IDS = new int[][]{
+        {R.id.m0, R.id.m0_mark, R.id.m0_name, R.id.m0_w0_label, R.id.m0_w0_val, R.id.m0_ok, R.id.m0_warn, R.id.m0_crit,
+            R.id.m0_w1_box, R.id.m0_w1_label, R.id.m0_w1_val, R.id.m0_timer, R.id.m0_detail},
+        {R.id.m1, R.id.m1_mark, R.id.m1_name, R.id.m1_w0_label, R.id.m1_w0_val, R.id.m1_ok, R.id.m1_warn, R.id.m1_crit,
+            R.id.m1_w1_box, R.id.m1_w1_label, R.id.m1_w1_val, R.id.m1_timer, R.id.m1_detail},
+        {R.id.m2, R.id.m2_mark, R.id.m2_name, R.id.m2_w0_label, R.id.m2_w0_val, R.id.m2_ok, R.id.m2_warn, R.id.m2_crit,
+            R.id.m2_w1_box, R.id.m2_w1_label, R.id.m2_w1_val, R.id.m2_timer, R.id.m2_detail}
+    };
+
+    private static RemoteViews buildMedium(Context ctx, int id, int width, QuotaStore store, Dashboard data,
+            List<Dashboard.Provider> providers, QuotaStyle.WidgetPalette pal, PendingIntent open,
+            PendingIntent refreshIntent, long now) {
+        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_medium);
+        boolean explicit = pal.mode != QuotaStyle.THEME_AUTO;
+        if (explicit) {
+            views.setInt(android.R.id.background, "setBackgroundResource", pal.bgRes);
+            views.setTextColor(R.id.header_title, pal.ink);
+            views.setTextColor(R.id.status, pal.muted);
+            views.setInt(R.id.refresh, "setBackgroundResource", pal.pillRes);
+            views.setInt(R.id.refresh, "setColorFilter", pal.iconTint);
+            views.setInt(R.id.pager_box, "setBackgroundResource", pal.pillRes);
+            views.setInt(R.id.prev_page, "setColorFilter", pal.iconTint);
+            views.setInt(R.id.next_page, "setColorFilter", pal.iconTint);
+            views.setTextColor(R.id.page_label, pal.muted);
+        }
+        views.setTextViewText(R.id.status, store.status(data));
+        views.setOnClickPendingIntent(R.id.open, open);
+        views.setOnClickPendingIntent(R.id.empty, open);
+        views.setOnClickPendingIntent(R.id.refresh, refreshIntent);
+
+        if (providers.isEmpty()) {
+            views.setViewVisibility(R.id.empty, View.VISIBLE);
+            views.setViewVisibility(R.id.cards_row, View.GONE);
+            views.setViewVisibility(R.id.pager_box, View.GONE);
+            if (explicit) views.setTextColor(R.id.empty, pal.muted);
+            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "点此连接 CodexBar · 同步 Mac 配额" : "暂无可见配额 · 打开应用查看");
+            return views;
+        }
+        views.setViewVisibility(R.id.empty, View.GONE);
+        views.setViewVisibility(R.id.cards_row, View.VISIBLE);
+
+        float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
+        int maxCols = width >= 325 * scale ? 3 : 2;
+        int cols = Math.min(maxCols, providers.size());
+        int totalPages = (providers.size() + cols - 1) / cols;
+        int page = Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0)));
+        if (totalPages > 1) {
+            views.setViewVisibility(R.id.pager_box, View.VISIBLE);
+            views.setTextViewText(R.id.page_label, (page + 1) + "/" + totalPages);
+            views.setOnClickPendingIntent(R.id.prev_page, broadcast(ctx, PREV_PAGE, id, 3));
+            views.setOnClickPendingIntent(R.id.next_page, broadcast(ctx, NEXT_PAGE, id, 4));
+        } else {
+            views.setViewVisibility(R.id.pager_box, View.GONE);
+        }
+
+        int start = page * cols;
+        for (int c = 0; c < 3; c++) {
+            int[] slot = MED_IDS[c];
+            if (c >= cols) {
+                views.setViewVisibility(slot[0], View.GONE);
+                continue;
+            }
+            int idx = start + c;
+            if (idx >= providers.size()) {
+                views.setViewVisibility(slot[0], View.INVISIBLE);
+                continue;
+            }
+            Dashboard.Provider p = providers.get(idx);
+            Dashboard.Row r0 = Dashboard.primaryRow(p, now);
+            Dashboard.Row r1 = Dashboard.secondaryRow(p, r0);
+            views.setViewVisibility(slot[0], View.VISIBLE);
+            views.setOnClickPendingIntent(slot[0], open);
+            if (explicit) {
+                views.setInt(slot[0], "setBackgroundResource", pal.cellRes);
+                views.setTextColor(slot[2], pal.ink);
+                views.setTextColor(slot[3], pal.muted);
+                views.setTextColor(slot[9], pal.muted);
+            }
+            views.setImageViewResource(slot[1], QuotaStyle.mark(p.id));
+            views.setTextViewText(slot[2], p.name);
+            views.setTextViewText(slot[3], r0 != null ? QuotaStyle.label(r0.label) : "");
+            String v0 = r0 != null ? r0.value : "";
+            views.setTextViewText(slot[4], v0);
+            views.setViewVisibility(slot[4], v0.isEmpty() ? View.GONE : View.VISIBLE);
+            applyValueColor(views, slot[4], r0 != null ? r0.percent : Double.NaN, pal, false);
+            bindBars(views, slot[5], slot[6], slot[7], r0 != null ? r0.percent : Double.NaN);
+
+            if (r1 != null) {
+                views.setViewVisibility(slot[8], View.VISIBLE);
+                views.setTextViewText(slot[9], QuotaStyle.label(r1.label));
+                views.setTextViewText(slot[10], r1.value);
+                applyValueColor(views, slot[10], r1.percent, pal, false);
+            } else {
+                views.setViewVisibility(slot[8], View.GONE);
+            }
+            bindCountdown(views, slot[11], slot[12], r0, now, pal, explicit);
+        }
+        return views;
+    }
+
+    private static void updateFull(Context ctx, AppWidgetManager manager, int id, int width, int height,
+            QuotaStore store, Dashboard data, List<Dashboard.Provider> providers, QuotaStyle.WidgetPalette pal,
+            PendingIntent open, PendingIntent refreshIntent) {
+        boolean playing = configPrefs(ctx).getBoolean(String.valueOf(id), false);
+        int collection = playing ? R.id.pages : R.id.windows;
+        float scale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
+        int columns = width >= 355 * scale ? 4 : (width >= 245 * scale ? 3 : 2);
+        int pageSize = 0;
+        if (playing) {
+            pageSize = Math.max(1, Math.min(6, (int) ((height - 54 - 30 * scale) / (68 * scale))));
+        }
+
+        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget);
+        if (pal.mode != QuotaStyle.THEME_AUTO) {
+            views.setInt(android.R.id.background, "setBackgroundResource", pal.bgRes);
+            views.setTextColor(R.id.header_title, pal.ink);
+            views.setTextColor(R.id.status, pal.muted);
+            views.setTextColor(R.id.empty, pal.muted);
+            views.setInt(R.id.rotate, "setBackgroundResource", pal.pillRes);
+            views.setInt(R.id.rotate, "setColorFilter", pal.iconTint);
+            views.setInt(R.id.refresh, "setBackgroundResource", pal.pillRes);
+            views.setInt(R.id.refresh, "setColorFilter", pal.iconTint);
+        }
+
+        int themeMode = widgetTheme(ctx, id);
+        Uri adapterKey = new Uri.Builder().scheme("codexbar").authority("grid")
+                .appendPath(String.valueOf(id)).appendPath(String.valueOf(columns))
+                .appendPath(String.valueOf(pageSize)).appendPath(String.valueOf(themeMode)).build();
+        Intent adapter = new Intent(ctx, WidgetRows.class).setData(adapterKey)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra("columns", columns)
+                .putExtra("pageSize", pageSize);
+        views.setRemoteAdapter(collection, adapter);
+        views.setPendingIntentTemplate(collection, open);
+
+        int visible = providers.size();
+        views.setViewVisibility(R.id.windows, visible > 0 && !playing ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.pages, visible > 0 && playing ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.empty, visible == 0 ? View.VISIBLE : View.GONE);
+        views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "点此连接 CodexBar · 同步 Mac 配额" : "暂无可见配额 · 打开应用查看");
+        views.setTextViewText(R.id.status, store.status(data));
+        views.setImageViewResource(R.id.rotate, playing ? R.drawable.ic_pause : R.drawable.ic_play);
+        views.setContentDescription(R.id.rotate, playing ? "暂停轮播并返回滑动列表" : "自动轮播供应商");
+        views.setOnClickPendingIntent(R.id.open, open);
+        views.setOnClickPendingIntent(R.id.empty, open);
+        views.setOnClickPendingIntent(R.id.rotate, broadcast(ctx, ROTATE, id, 5));
+        views.setOnClickPendingIntent(R.id.refresh, refreshIntent);
+        manager.updateAppWidget(id, views);
+        manager.notifyAppWidgetViewDataChanged(id, collection);
     }
 
     @Override public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String action = intent.getAction();
-        if (ROTATE.equals(action)) {
-            String key = String.valueOf(intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1));
-            SharedPreferences prefs = rotation(ctx);
+        int id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        if (ROTATE.equals(action) && ownsWidget(ctx, id)) {
+            String key = String.valueOf(id);
+            SharedPreferences prefs = configPrefs(ctx);
             prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+            render(ctx);
+        } else if ((PREV_PAGE.equals(action) || NEXT_PAGE.equals(action)) && ownsWidget(ctx, id)) {
+            SharedPreferences prefs = configPrefs(ctx);
+            int cur = prefs.getInt("page_" + id, 0);
+            int delta = NEXT_PAGE.equals(action) ? 1 : -1;
+            prefs.edit().putInt("page_" + id, Math.max(0, cur + delta)).apply();
             render(ctx);
         } else if (REFRESH.equals(action) || RESET.equals(action)) {
             render(ctx);
             QuotaJob.request(ctx);
         } else if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)
-                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) render(ctx);
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            render(ctx);
+        }
     }
 
     @Override public void onUpdate(Context ctx, AppWidgetManager manager, int[] ids) {
@@ -114,12 +504,20 @@ public final class QuotaWidget extends AppWidgetProvider {
     }
 
     @Override public void onDeleted(Context ctx, int[] ids) {
-        SharedPreferences.Editor edit = rotation(ctx).edit();
-        for (int id : ids) edit.remove(String.valueOf(id));
+        SharedPreferences.Editor edit = configPrefs(ctx).edit();
+        for (int id : ids) {
+            edit.remove(String.valueOf(id))
+                    .remove("page_" + id)
+                    .remove("theme_" + id)
+                    .remove("providers_" + id);
+        }
         edit.apply();
     }
 
     @Override public void onDisabled(Context ctx) {
-        ctx.getSystemService(AlarmManager.class).cancel(broadcast(ctx, RESET, 0));
+        AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
+        if (collectIds(ctx, manager).length == 0) {
+            ctx.getSystemService(AlarmManager.class).cancel(broadcast(ctx, RESET, 0, 2));
+        }
     }
 }

@@ -21,6 +21,14 @@ final class Dashboard {
         final String id, name;
         final List<Row> rows = new ArrayList<>();
         Provider(String id, String name) { this.id = id; this.name = name; }
+
+        double lowestPercent() {
+            double min = Double.NaN;
+            for (Row r : rows) {
+                if (Double.isFinite(r.percent)) min = Double.isNaN(min) ? r.percent : Math.min(min, r.percent);
+            }
+            return min;
+        }
     }
 
     static final class Row {
@@ -33,6 +41,78 @@ final class Dashboard {
             this.percent = percent;
             this.reset = reset;
         }
+    }
+
+    static final class FeaturedReset {
+        final Provider provider;
+        final Row row;
+        final boolean weekly;
+        FeaturedReset(Provider provider, Row row, boolean weekly) {
+            this.provider = provider;
+            this.row = row;
+            this.weekly = weekly;
+        }
+        String title() { return weekly ? "周限重置" : "下次重置"; }
+    }
+
+    static boolean isWeekly(String raw) {
+        if (raw == null) return false;
+        String lower = raw.trim().toLowerCase(Locale.ROOT);
+        return lower.equals("weekly") || lower.endsWith(" weekly")
+                || lower.equals("每周") || lower.endsWith("· 每周") || lower.endsWith(" 每周");
+    }
+
+    // Prefer the earliest upcoming weekly window across visible providers; fall back to any upcoming window.
+    static FeaturedReset pickFeaturedReset(List<Provider> visibleProviders, long now) {
+        Provider weeklyProvider = null, anyProvider = null;
+        Row weeklyRow = null, anyRow = null;
+        for (Provider provider : visibleProviders) {
+            for (Row row : provider.rows) {
+                if (!Double.isFinite(row.percent) || row.reset <= now) continue;
+                if (isWeekly(row.label) && (weeklyRow == null || row.reset < weeklyRow.reset)) {
+                    weeklyRow = row;
+                    weeklyProvider = provider;
+                }
+                if (anyRow == null || row.reset < anyRow.reset) {
+                    anyRow = row;
+                    anyProvider = provider;
+                }
+            }
+        }
+        if (weeklyRow != null) return new FeaturedReset(weeklyProvider, weeklyRow, true);
+        if (anyRow != null) return new FeaturedReset(anyProvider, anyRow, false);
+        return null;
+    }
+
+    // Choose a provider's primary window for compact/medium widgets using the same weekly-first rule.
+    static Row primaryRow(Provider provider, long now) {
+        if (provider == null || provider.rows.isEmpty()) return null;
+        Row weeklyActive = null, weeklyAny = null, upcomingAny = null, finiteAny = null;
+        for (Row row : provider.rows) {
+            if (Double.isFinite(row.percent)) {
+                if (finiteAny == null) finiteAny = row;
+                if (isWeekly(row.label)) {
+                    if (weeklyAny == null) weeklyAny = row;
+                    if (row.reset > now && (weeklyActive == null || row.reset < weeklyActive.reset)) weeklyActive = row;
+                }
+                if (row.reset > now && (upcomingAny == null || row.reset < upcomingAny.reset)) upcomingAny = row;
+            }
+        }
+        if (weeklyActive != null) return weeklyActive;
+        if (weeklyAny != null) return weeklyAny;
+        if (upcomingAny != null) return upcomingAny;
+        return finiteAny != null ? finiteAny : provider.rows.get(0);
+    }
+
+    static Row secondaryRow(Provider provider, Row primary) {
+        if (provider == null) return null;
+        for (Row row : provider.rows) {
+            if (row != primary && !row.value.isEmpty()) return row;
+        }
+        for (Row row : provider.rows) {
+            if (row != primary) return row;
+        }
+        return null;
     }
 
     static long instant(String input) {
@@ -117,5 +197,26 @@ final class Dashboard {
         if (minutes >= 1440) return "距重置 " + minutes / 1440 + " 天 " + (minutes % 1440) / 60 + " 小时";
         if (minutes >= 60) return "距重置 " + minutes / 60 + " 小时 " + minutes % 60 + " 分";
         return "距重置 " + minutes + " 分";
+    }
+
+    static String resetCountdown(Row row, long now) {
+        if (row == null || row.reset <= 0) return "";
+        if (row.reset <= now) return "等待刷新";
+        long minutes = (row.reset - now + 59999) / 60000;
+        if (minutes >= 1440) return (minutes / 1440) + " 天 " + ((minutes % 1440) / 60) + " 小时";
+        if (minutes >= 60) return (minutes / 60) + " 小时 " + (minutes % 60) + " 分";
+        return minutes + " 分";
+    }
+
+    static String compactCountdown(Row row, long now) {
+        if (row == null || row.reset <= 0) return "";
+        if (row.reset <= now) return "待刷新";
+        long minutes = (row.reset - now + 59999) / 60000;
+        if (minutes >= 1440) {
+            long days = minutes / 1440, hours = (minutes % 1440) / 60;
+            return hours > 0 ? days + "天" + hours + "h" : days + "天";
+        }
+        if (minutes >= 60) return (minutes / 60) + "h" + (minutes % 60) + "m";
+        return minutes + "m";
     }
 }

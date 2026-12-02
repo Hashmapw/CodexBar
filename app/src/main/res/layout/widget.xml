@@ -1,23 +1,37 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/widget_bg" android:paddingHorizontal="9dp" android:paddingVertical="4dp">
-    <LinearLayout android:id="@+id/open" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-        <ImageView android:src="@drawable/ic_quota" android:layout_width="26dp" android:layout_height="26dp" android:importantForAccessibility="no"/>
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
-            android:layout_marginStart="6dp">
-            <TextView android:text="AI 配额" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:textColor="#FBF8FF"
-                android:textSize="18sp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            <TextView android:id="@+id/status" android:text="打开应用连接 Mac" android:textColor="#D0C8DC"
-                android:textSize="11sp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg"
+    android:paddingHorizontal="12dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <LinearLayout android:id="@+id/open" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:gravity="center_vertical">
+            <ImageView android:src="@drawable/ic_quota" android:layout_width="24dp" android:layout_height="24dp"
+                android:importantForAccessibility="no"/>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:orientation="vertical" android:layout_marginStart="7dp">
+                <TextView android:id="@+id/header_title" android:text="AI 配额" android:maxLines="1" android:ellipsize="end"
+                    android:textStyle="bold" android:textColor="@color/w_ink" android:textSize="15sp"
+                    android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:id="@+id/status" android:text="打开应用连接 Mac" android:textColor="@color/w_muted"
+                    android:maxLines="1" android:ellipsize="end" android:textSize="10.5sp" android:includeFontPadding="false"
+                    android:layout_marginTop="1dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            </LinearLayout>
         </LinearLayout>
-        <ImageView android:id="@+id/rotate" android:src="@drawable/ic_play" android:tint="#DACAF5"
-            android:padding="12dp" android:contentDescription="自动轮播供应商" android:layout_width="42dp" android:layout_height="44dp"/>
-        <ImageView android:id="@+id/refresh" android:src="@drawable/ic_refresh" android:tint="#DACAF5"
-            android:padding="13dp" android:contentDescription="刷新配额" android:layout_width="44dp" android:layout_height="44dp"/>
+        <ImageView android:id="@+id/rotate" android:src="@drawable/ic_play" android:tint="@color/w_icon_tint"
+            android:background="@drawable/widget_pill_auto" android:padding="8dp" android:contentDescription="自动轮播供应商"
+            android:layout_width="32dp" android:layout_height="32dp"/>
+        <ImageView android:id="@+id/refresh" android:src="@drawable/ic_refresh" android:tint="@color/w_icon_tint"
+            android:background="@drawable/widget_pill_auto" android:padding="7.5dp" android:layout_marginStart="5dp"
+            android:contentDescription="刷新配额" android:layout_width="32dp" android:layout_height="32dp"/>
     </LinearLayout>
-    <ListView android:id="@+id/windows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="1dp" android:divider="@null" android:scrollbars="vertical"/>
+    <ListView android:id="@+id/windows" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="6dp" android:divider="@null" android:dividerHeight="0dp"
+        android:scrollbars="none"/>
     <AdapterViewFlipper android:id="@+id/pages" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:layout_marginTop="1dp" android:visibility="gone"
-        android:autoStart="true" android:flipInterval="6500"/>
-    <TextView android:id="@+id/empty" android:visibility="gone" android:textColor="#E0D6EF" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        android:layout_weight="1" android:layout_marginTop="6dp" android:visibility="gone"
+        android:autoStart="true" android:flipInterval="6000"/>
+    <TextView android:id="@+id/empty" android:visibility="gone" android:gravity="center"
+        android:textColor="@color/w_muted" android:textSize="13sp"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
 </LinearLayout>
