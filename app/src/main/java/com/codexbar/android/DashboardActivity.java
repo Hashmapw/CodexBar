@@ -1,6 +1,7 @@
 package com.codexbar.android;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ClipData;
@@ -23,13 +24,19 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -39,19 +46,23 @@ import android.widget.ScrollView;
 import android.widget.Space;
 import android.widget.TextView;
 import android.widget.Toast;
-import org.json.JSONObject;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 public final class DashboardActivity extends Activity {
+    private static final String PAIR_COMMAND = "codexbar pair";
     private QuotaStore store;
     private ScrollView scroll;
     private LinearLayout content;
     private boolean syncing;
+    // Pairing form state. The form is built once and updated in place, so the minute timer and preference changes
+    // never wipe what the person is typing.
+    private boolean pairFormShown, pairing, repairing;
+    private EditText pairAddress, pairCode;
+    private TextView pairButton, pairError;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable updateClock = new Runnable() {
         @Override public void run() {
@@ -102,12 +113,22 @@ public final class DashboardActivity extends Activity {
         super.onStop();
     }
 
+    @Override public void onBackPressed() {
+        if (repairing) {
+            repairing = false;
+            pairFormShown = false;
+            render();
+            return;
+        }
+        super.onBackPressed();
+    }
+
     @SuppressWarnings("deprecation")
     private void applySafePadding(WindowInsets insets, int basePad) {
         int top, bottom, left, right;
         if (Build.VERSION.SDK_INT >= 30) {
             android.graphics.Insets sys = insets.getInsets(
-                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             top = sys.top;
             bottom = sys.bottom;
             left = sys.left;
@@ -120,6 +141,8 @@ public final class DashboardActivity extends Activity {
         }
         content.setPadding(basePad + left, Math.max(dp(14), top + dp(10)), basePad + right, dp(28) + bottom);
     }
+
+    // MARK: - View helpers
 
     private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
@@ -158,6 +181,11 @@ public final class DashboardActivity extends Activity {
         return v;
     }
 
+    private static void strike(TextView view, boolean on) {
+        int flags = view.getPaintFlags();
+        view.setPaintFlags(on ? flags | Paint.STRIKE_THRU_TEXT_FLAG : flags & ~Paint.STRIKE_THRU_TEXT_FLAG);
+    }
+
     private GradientDrawable shape(int color, float radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -194,20 +222,22 @@ public final class DashboardActivity extends Activity {
         return v;
     }
 
-    private void primaryButton(LinearLayout box, String label, QuotaStyle.AppPalette pal, Runnable action) {
+    private TextView primaryButton(LinearLayout box, String label, QuotaStyle.AppPalette pal, Runnable action) {
         TextView b = text(label, 15.5f, 0xffffffff, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(50));
         tappable(b, shape(pal.accent, 16), 0x33ffffff, action);
         box.addView(b, -1, -2);
+        return b;
     }
 
-    private void secondaryButton(LinearLayout box, String label, QuotaStyle.AppPalette pal, Runnable action) {
+    private TextView secondaryButton(LinearLayout box, String label, QuotaStyle.AppPalette pal, Runnable action) {
         TextView b = text(label, 14.5f, pal.ink, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(46));
         tappable(b, borderedShape(pal.surface, pal.line, 16), pal.ripple, action);
         box.addView(b, -1, -2);
+        return b;
     }
 
     private GradientDrawable heroBackground(QuotaStyle.AppPalette pal) {
@@ -216,25 +246,30 @@ public final class DashboardActivity extends Activity {
         return bg;
     }
 
+    // MARK: - Screen
+
     private void render() {
         if (content == null || isDestroyed()) return;
+        boolean connected = !store.endpoint().isEmpty();
+        boolean showPairing = !connected || repairing;
+        // Keep the pairing form (and the half-typed code) alive across timer ticks and preference writes.
+        if (showPairing && pairFormShown) return;
+        pairFormShown = false;
         final int prevScroll = scroll != null ? scroll.getScrollY() : 0;
         QuotaStyle.AppPalette pal = QuotaStyle.appPalette(this);
         scroll.setBackgroundColor(pal.bg);
         content.removeAllViews();
 
-        // Top Navigation Bar
         LinearLayout top = line();
         top.addView(icon(R.drawable.ic_quota, 0), dp(34), dp(34));
         space(top, 10);
         LinearLayout brandCol = vertical(0);
         brandCol.addView(text("CodexBar", 19, pal.ink, true));
-        boolean connected = !store.endpoint().isEmpty();
-        if (connected) {
-            Dashboard snapshot = store.dashboard();
-            String statusText = syncing ? "正在同步最新快照…" : store.status(snapshot);
-            int dotColor = syncing ? pal.accent
-                    : (!store.lastError().isEmpty() ? pal.crit : (store.isStale(snapshot) ? pal.warn : pal.ok));
+        Dashboard data = store.dashboard();
+        if (connected && !repairing) {
+            int health = store.health(data);
+            String statusText = syncing ? "正在同步…" : store.status(data);
+            int dotColor = syncing ? pal.accent : (health == QuotaStore.FAIL ? pal.crit : (health == QuotaStore.WARN ? pal.warn : pal.ok));
             LinearLayout sub = line();
             View dot = new View(this);
             dot.setBackground(shape(dotColor, 4));
@@ -242,56 +277,58 @@ public final class DashboardActivity extends Activity {
             space(sub, 5);
             TextView st = text(statusText, 11.5f, pal.muted, false);
             st.setMaxLines(1);
+            st.setEllipsize(TextUtils.TruncateAt.END);
             sub.addView(st);
             brandCol.addView(sub);
         } else {
-            brandCol.addView(text("移动配额看板与桌面卡片", 11.5f, pal.muted, false));
+            brandCol.addView(text("AI 配额看板与桌面卡片", 11.5f, pal.muted, false));
         }
         expand(top, brandCol);
-
-        if (connected) {
+        if (connected && !repairing) {
             ImageView refresh = iconButton(R.drawable.ic_refresh, "刷新配额", pal, this::sync);
             refresh.setEnabled(!syncing);
             refresh.setAlpha(syncing ? 0.45f : 1f);
             top.addView(refresh, dp(42), dp(42));
             space(top, 7);
-            top.addView(iconButton(R.drawable.ic_widget, "卡片显示设置", pal, this::openWidgetSettings), dp(42), dp(42));
-            space(top, 7);
+            top.addView(iconButton(R.drawable.ic_settings, "连接设置", pal, this::connectionSheet), dp(42), dp(42));
         }
-        top.addView(iconButton(R.drawable.ic_settings, "连接设置", pal, this::connection), dp(42), dp(42));
         content.addView(top);
         space(content, 18);
 
-        if (!connected) {
-            onboarding(pal);
+        if (showPairing) {
+            pairingForm(pal);
             return;
         }
 
-        Dashboard data = store.dashboard();
+        if (store.unpaired()) {
+            unpairedCard(pal);
+            space(content, 14);
+        }
         WidgetPolicy policy = new WidgetPolicy(this);
         policy.recordKnownWindows(data);
         List<Dashboard.Provider> visibleProviders = store.visibleProviders(data, null);
         long now = System.currentTimeMillis();
+        long serverNow = data.serverNow();
+        int freshness = data.freshness(visibleProviders, serverNow);
+        if (freshness != Dashboard.FRESH && !store.unpaired()) {
+            staleBanner(data, visibleProviders, freshness, serverNow, pal);
+            space(content, 14);
+        }
 
-        // Hero Reset Card (respects configurable heroMode: weekly / soonest / binding / hidden)
         int heroMode = policy.heroMode();
         Dashboard.FeaturedReset featured = Dashboard.pickFeaturedReset(visibleProviders, now, heroMode);
         if (featured != null) {
-            resetHeroCard(featured, heroMode, policy, data, visibleProviders, now, pal);
-            space(content, 16);
-        } else if (!data.providers.isEmpty() && heroMode != WidgetPolicy.HERO_HIDDEN) {
-            summaryBanner(data, visibleProviders, pal);
-            space(content, 16);
+            resetHeroCard(data, featured, heroMode, policy, visibleProviders, now, serverNow, pal);
+            space(content, 18);
         }
 
-        // Section Header + Quick Filter Chips
         LinearLayout section = line();
         expand(section, text("服务配额", 18, pal.ink, true));
         LinearLayout cardBtn = line();
-        cardBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        cardBtn.setPadding(dp(10), dp(6), dp(11), dp(6));
         cardBtn.addView(icon(R.drawable.ic_widget, pal.accent), dp(15), dp(15));
         space(cardBtn, 5);
-        cardBtn.addView(text("卡片与显示设置", 12.5f, pal.accent, true));
+        cardBtn.addView(text("桌面卡片", 12.5f, pal.accent, true));
         tappable(cardBtn, shape(pal.accentSoft, 12), pal.ripple, this::widgetStudio);
         section.addView(cardBtn);
         content.addView(section);
@@ -306,7 +343,7 @@ public final class DashboardActivity extends Activity {
             emptyStateCard(data.providers.isEmpty(), pal);
         } else {
             for (Dashboard.Provider provider : visibleProviders) {
-                providerCard(provider, now, pal);
+                providerCard(data, provider, now, serverNow, pal);
                 space(content, 12);
             }
         }
@@ -320,15 +357,58 @@ public final class DashboardActivity extends Activity {
         startActivity(new Intent(this, WidgetSettingsActivity.class));
     }
 
-    private void resetHeroCard(Dashboard.FeaturedReset featured, int heroMode, WidgetPolicy policy,
-            Dashboard allData, List<Dashboard.Provider> visible, long now, QuotaStyle.AppPalette pal) {
+    private void unpairedCard(QuotaStyle.AppPalette pal) {
+        LinearLayout card = vertical(16);
+        card.setBackground(borderedShape(pal.critSoft, 0, 18));
+        card.addView(text("这台手机的配对已失效", 15.5f, pal.crit, true));
+        space(card, 4);
+        card.addView(text("令牌可能已在服务器上撤销。下面显示的是最后一次同步的数据，重新配对后恢复更新。", 13, pal.ink, false));
+        space(card, 12);
+        primaryButton(card, "重新配对", pal, this::startRepair);
+        content.addView(card);
+    }
+
+    private void staleBanner(Dashboard data, List<Dashboard.Provider> visible, int freshness, long serverNow,
+            QuotaStyle.AppPalette pal) {
+        String title, detail;
+        if (freshness == Dashboard.MAC_OFFLINE) {
+            title = "Mac 已离线";
+            detail = "显示的是 " + Dashboard.when(data.generatedAt) + " 的数据，额度可能已经变化（数值带删除线）。Mac 恢复联网后会自动更新。";
+        } else if (freshness == Dashboard.NOT_SYNCED) {
+            title = "手机暂未同步";
+            detail = "显示的是 " + Dashboard.when(data.generatedAt) + " 的数据。请检查网络；ColorOS 上可在「应用详情 → 耗电管理」允许 CodexBar 后台运行。";
+        } else {
+            List<String> names = new ArrayList<>();
+            for (Dashboard.Provider p : visible) if (data.isStale(p, serverNow)) names.add(p.name);
+            title = "部分服务暂时读取失败";
+            detail = TextUtils.join("、", names) + " 显示的是上次成功读取的数据（数值带删除线），其他服务正常更新。";
+        }
+        LinearLayout card = line();
+        card.setGravity(Gravity.TOP);
+        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+        card.setBackground(borderedShape(pal.warnSoft, 0, 18));
+        ImageView clock = icon(R.drawable.ic_clock, pal.warn);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(18), dp(18));
+        ip.topMargin = dp(1);
+        card.addView(clock, ip);
+        space(card, 10);
+        LinearLayout col = vertical(0);
+        col.addView(text(title, 14.5f, pal.ink, true));
+        space(col, 3);
+        col.addView(text(detail, 12.5f, pal.muted, false));
+        expand(card, col);
+        content.addView(card);
+    }
+
+    private void resetHeroCard(Dashboard data, Dashboard.FeaturedReset featured, int heroMode, WidgetPolicy policy,
+            List<Dashboard.Provider> visible, long now, long serverNow, QuotaStyle.AppPalette pal) {
+        boolean stale = data.isStale(featured.provider, serverNow);
         LinearLayout hero = vertical(0);
         hero.setBackground(heroBackground(pal));
         hero.setPadding(dp(20), dp(18), dp(18), dp(16));
 
         LinearLayout mainRow = line();
         LinearLayout info = vertical(0);
-
         LinearLayout badge = line();
         badge.setPadding(dp(9), dp(4), dp(10), dp(4));
         badge.addView(icon(R.drawable.ic_clock, 0xffA7F3D0), dp(13.5f), dp(13.5f));
@@ -342,74 +422,85 @@ public final class DashboardActivity extends Activity {
         });
         LinearLayout badgeWrap = line();
         badgeWrap.addView(badge);
+        if (stale) {
+            space(badgeWrap, 6);
+            TextView old = text("过时数据", 11f, 0xffFCD34D, true);
+            old.setPadding(dp(7), dp(3), dp(7), dp(3));
+            old.setBackground(shape(0x33FBBF24, 8));
+            badgeWrap.addView(old);
+        }
         info.addView(badgeWrap);
 
         space(info, 10);
         TextView duration = text(Dashboard.resetCountdown(featured.row, now), 26, 0xffffffff, true);
         duration.setFontFeatureSettings("tnum");
         info.addView(duration);
-
         space(info, 5);
         String meta = featured.provider.name + " · " + QuotaStyle.label(featured.row.label)
-                + " · " + Dashboard.time(featured.row.reset);
-        TextView subtitle = text(meta, 12.5f, 0xffD8D4EA, false);
-        info.addView(subtitle);
+                + " · " + Dashboard.when(featured.row.reset);
+        info.addView(text(meta, 12.5f, 0xffD8D4EA, false));
         expand(mainRow, info);
 
         space(mainRow, 10);
         FrameLayout gauge = new FrameLayout(this);
-        gauge.addView(new QuotaRing(this, featured.row.percent), new FrameLayout.LayoutParams(-1, -1));
+        gauge.addView(new QuotaRing(this, featured.row.percent, stale), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout center = vertical(0);
         center.setGravity(Gravity.CENTER);
-        TextView pct = text(featured.row.value, 17, 0xffffffff, true);
+        TextView pct = text(featured.row.value, 17, stale ? 0xffBEB8D6 : 0xffffffff, true);
         pct.setFontFeatureSettings("tnum");
         pct.setGravity(Gravity.CENTER);
         pct.setSingleLine(true);
         pct.setAutoSizeTextTypeUniformWithConfiguration(11, 17, 1, TypedValue.COMPLEX_UNIT_SP);
+        strike(pct, stale);
         center.addView(pct);
-        TextView cap = text("剩余", 10.5f, 0xffD8D4EA, false);
+        TextView cap = text(stale ? "上次" : "剩余", 10.5f, 0xffD8D4EA, false);
         cap.setGravity(Gravity.CENTER);
         center.addView(cap);
         gauge.addView(center, new FrameLayout.LayoutParams(-1, -1));
         mainRow.addView(gauge, dp(88), dp(88));
         hero.addView(mainRow);
 
-        // Bottom KPI Strip
-        double minPct = Double.NaN;
+        // Two facts the big countdown does not already say: the tightest quota and the next reset of any kind.
+        Dashboard.Provider lowP = null, soonP = null;
+        Dashboard.Row lowR = null, soonR = null;
         for (Dashboard.Provider p : visible) {
-            double low = p.lowestPercent();
-            if (!Double.isNaN(low)) minPct = Double.isNaN(minPct) ? low : Math.min(minPct, low);
+            for (Dashboard.Row r : p.rows) {
+                if (!Double.isFinite(r.percent)) continue;
+                if (lowR == null || r.percent < lowR.percent) { lowR = r; lowP = p; }
+                if (r.reset > now && (soonR == null || r.reset < soonR.reset)) { soonR = r; soonP = p; }
+            }
         }
-        space(hero, 14);
-        View divider = new View(this);
-        divider.setBackgroundColor(0x22FFFFFF);
-        hero.addView(divider, -1, dp(1));
-        space(hero, 10);
-
-        LinearLayout kpis = line();
-        addHeroMetric(kpis, "显示服务", visible.size() + " / " + allData.providers.size());
-        addHeroMetric(kpis, "最低余量", Double.isNaN(minPct) ? "—" : Dashboard.number(minPct) + "%");
-        addHeroMetric(kpis, "卡片主题", QuotaStyle.themeName(QuotaWidget.defaultTheme(this)));
-        hero.addView(kpis);
+        if (lowR != null || soonR != null) {
+            space(hero, 14);
+            View divider = new View(this);
+            divider.setBackgroundColor(0x22FFFFFF);
+            hero.addView(divider, -1, dp(1));
+            space(hero, 10);
+            LinearLayout kpis = line();
+            kpis.setGravity(Gravity.TOP);
+            addHeroMetric(kpis, "最低余量", lowR != null ? lowR.value : "—",
+                    lowR != null ? lowP.name + " · " + QuotaStyle.label(lowR.label) : "", lowP != null && data.isStale(lowP, serverNow));
+            addHeroMetric(kpis, "最快重置", soonR != null ? Dashboard.resetCountdown(soonR, now) : "—",
+                    soonR != null ? soonP.name + " · " + QuotaStyle.label(soonR.label) : "", false);
+            hero.addView(kpis);
+        }
         content.addView(hero);
     }
 
-    private void addHeroMetric(LinearLayout row, String title, String value) {
+    private void addHeroMetric(LinearLayout row, String title, String value, String caption, boolean stale) {
         LinearLayout col = vertical(0);
         col.addView(text(title, 10.5f, 0xffBEB8D6, false));
-        TextView val = text(value, 13f, 0xffffffff, true);
+        TextView val = text(value, 14f, 0xffffffff, true);
         val.setFontFeatureSettings("tnum");
+        strike(val, stale);
         col.addView(val);
+        if (!caption.isEmpty()) {
+            TextView cap = text(caption, 10.5f, 0xffBEB8D6, false);
+            cap.setMaxLines(1);
+            cap.setEllipsize(TextUtils.TruncateAt.END);
+            col.addView(cap);
+        }
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-    }
-
-    private void summaryBanner(Dashboard allData, List<Dashboard.Provider> visible, QuotaStyle.AppPalette pal) {
-        LinearLayout bar = line();
-        bar.setPadding(dp(16), dp(14), dp(16), dp(14));
-        bar.setBackground(borderedShape(pal.surface, pal.line, 18));
-        expand(bar, text("已启用 " + visible.size() + " 项 AI 服务（共 " + allData.providers.size() + " 项）", 14, pal.ink, true));
-        bar.addView(text("15 分钟后台同步", 12, pal.muted, false));
-        content.addView(bar);
     }
 
     private void filterStrip(Dashboard data, QuotaStyle.AppPalette pal) {
@@ -419,9 +510,9 @@ public final class DashboardActivity extends Activity {
         Set<String> hidden = new HashSet<>(store.hidden());
         boolean allVisible = hidden.isEmpty();
 
-        TextView allChip = chipView("全部 (" + data.providers.size() + ")", allVisible, pal);
+        TextView allChip = chipView("全部 " + data.providers.size(), allVisible, pal);
         tappable(allChip, borderedShape(allVisible ? pal.accentSoft : pal.surface,
-                allVisible ? pal.accent : pal.line, 12), pal.ripple, () -> {
+                allVisible ? pal.accentSoft : pal.line, 12), pal.ripple, () -> {
             store.prefs.edit().putStringSet("hidden", new HashSet<>()).apply();
             QuotaWidget.render(this);
         });
@@ -432,7 +523,7 @@ public final class DashboardActivity extends Activity {
             boolean shown = !hidden.contains(p.id);
             TextView chip = chipView(p.name, shown, pal);
             tappable(chip, borderedShape(shown ? pal.accentSoft : pal.surface,
-                    shown ? pal.accent : pal.line, 12), pal.ripple, () -> {
+                    shown ? pal.accentSoft : pal.line, 12), pal.ripple, () -> {
                 Set<String> next = new HashSet<>(store.hidden());
                 if (shown && data.providers.size() - next.size() <= 1) {
                     Toast.makeText(this, "至少保留一项显示的服务", Toast.LENGTH_SHORT).show();
@@ -460,83 +551,88 @@ public final class DashboardActivity extends Activity {
         int accent = QuotaStyle.ink(p.id, pal.dark);
         if (res != 0) {
             FrameLayout wrap = new FrameLayout(this);
-            wrap.setBackground(borderedShape(pal.surfaceAlt, pal.line, 11));
+            wrap.setBackground(borderedShape(pal.surfaceAlt, pal.line, 10));
             ImageView img = icon(res, 0);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER);
             wrap.addView(img, lp);
             return wrap;
         }
         TextView mono = text(p.name.isEmpty() ? "A" : p.name.substring(0, 1).toUpperCase(Locale.ROOT),
-                15, 0xffffffff, true);
+                14, 0xffffffff, true);
         mono.setGravity(Gravity.CENTER);
-        mono.setBackground(shape(accent, 11));
+        mono.setBackground(shape(accent, 10));
         return mono;
     }
 
-    private void providerCard(Dashboard.Provider p, long now, QuotaStyle.AppPalette pal) {
+    private TextView pill(String label, int fg, int bg) {
+        TextView pill = text(label, 11f, fg, true);
+        pill.setPadding(dp(8.5f), dp(3.5f), dp(8.5f), dp(3.5f));
+        pill.setBackground(shape(bg, 9));
+        return pill;
+    }
+
+    private void providerCard(Dashboard data, Dashboard.Provider p, long now, long serverNow, QuotaStyle.AppPalette pal) {
+        boolean stale = data.isStale(p, serverNow);
         LinearLayout box = vertical(0);
-        box.setPadding(dp(16), dp(15), dp(16), dp(15));
+        box.setPadding(dp(16), dp(14), dp(16), dp(15));
         box.setBackground(borderedShape(pal.surface, pal.line, 20));
 
         LinearLayout head = line();
-        head.addView(providerAvatar(p, pal), dp(34), dp(34));
+        head.addView(providerAvatar(p, pal), dp(32), dp(32));
         space(head, 10);
-        expand(head, text(p.name, 17, pal.ink, true));
-
+        expand(head, text(p.name, 16.5f, pal.ink, true));
         double lowest = p.lowestPercent();
-        if (!Double.isNaN(lowest)) {
-            String badgeText = lowest < 10 ? "即将耗尽" : (lowest < 25 ? "余量偏低" : "配额正常");
-            int badgeFg = lowest < 10 ? pal.crit : (lowest < 25 ? pal.warn : pal.ok);
-            int badgeBg = lowest < 10 ? pal.critSoft : (lowest < 25 ? pal.warnSoft : pal.okSoft);
-            TextView pill = text(badgeText, 11f, badgeFg, true);
-            pill.setPadding(dp(8.5f), dp(3.5f), dp(8.5f), dp(3.5f));
-            pill.setBackground(shape(badgeBg, 9));
-            head.addView(pill);
+        if (stale) {
+            head.addView(pill("过时", pal.warn, pal.warnSoft));
+        } else if (!Double.isNaN(lowest)) {
+            String badge = lowest < 10 ? "即将耗尽" : (lowest < 25 ? "余量偏低" : "正常");
+            int fg = lowest < 10 ? pal.crit : (lowest < 25 ? pal.warn : pal.ok);
+            int bg = lowest < 10 ? pal.critSoft : (lowest < 25 ? pal.warnSoft : pal.okSoft);
+            head.addView(pill(badge, fg, bg));
         }
         box.addView(head);
+        if (stale) {
+            space(box, 6);
+            box.addView(text(data.staleNote(p, serverNow) + " · 额度可能已变化", 11.5f, pal.warn, false));
+        }
 
-        for (int i = 0; i < p.rows.size(); i++) {
-            Dashboard.Row row = p.rows.get(i);
-            space(box, i == 0 ? 13 : 11);
-            if (i > 0) {
-                View sep = new View(this);
-                sep.setBackgroundColor(pal.line);
-                box.addView(sep, -1, dp(0.75f));
-                space(box, 10);
-            }
+        for (Dashboard.Row row : p.rows) {
+            space(box, 12);
+            boolean message = row.value.isEmpty() && !Double.isFinite(row.percent);
             LinearLayout rowHead = line();
-            TextView lbl = text(QuotaStyle.label(row.label), 14, pal.ink, Dashboard.isWeekly(row.label));
-            rowHead.addView(lbl);
-            if (Dashboard.isWeekly(row.label)) {
-                space(rowHead, 6);
-                TextView tag = text("周限", 10f, pal.accent, true);
-                tag.setPadding(dp(6), dp(1.5f), dp(6), dp(1.5f));
-                tag.setBackground(shape(pal.accentSoft, 6));
-                rowHead.addView(tag);
+            TextView lbl = text(QuotaStyle.label(row.label), 14, message ? pal.muted : pal.ink, false);
+            lbl.setMaxLines(1);
+            lbl.setEllipsize(TextUtils.TruncateAt.END);
+            expand(rowHead, lbl);
+            if (row.reset > 0) {
+                space(rowHead, 8);
+                boolean passed = row.reset <= now;
+                rowHead.addView(icon(R.drawable.ic_clock, pal.muted), dp(12), dp(12));
+                space(rowHead, 3);
+                TextView cd = text(passed ? "已过重置时间" : Dashboard.resetCountdown(row, now), 12, pal.muted, false);
+                cd.setFontFeatureSettings("tnum");
+                cd.setMaxLines(1);
+                rowHead.addView(cd);
             }
-            View spacer = new View(this);
-            rowHead.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
             if (!row.value.isEmpty()) {
-                int valColor = Double.isFinite(row.percent) && row.percent < 10 ? pal.crit
-                        : (Double.isFinite(row.percent) && row.percent < 25 ? pal.warn : pal.ink);
-                TextView value = text(row.value, 17.5f, valColor, true);
+                space(rowHead, 12);
+                int valColor = stale ? pal.muted : (Double.isFinite(row.percent) && row.percent < 10 ? pal.crit
+                        : (Double.isFinite(row.percent) && row.percent < 25 ? pal.warn : pal.ink));
+                TextView value = text(row.value, 17f, valColor, true);
                 value.setFontFeatureSettings("tnum");
+                strike(value, stale);
                 rowHead.addView(value);
             }
-            box.addView(rowHead);
-
-            if (Double.isFinite(row.percent)) {
-                space(box, 6);
-                int fill = QuotaStyle.barColor(p.id, row.percent, pal);
-                box.addView(new QuotaBar(this, row.percent, pal.surfaceAlt, fill), -1, dp(7));
+            if (row.reset > 0) {
+                String when = QuotaStyle.label(row.label) + " · " + Dashboard.when(row.reset) + " 重置";
+                rowHead.setContentDescription(QuotaStyle.label(row.label) + " " + row.value + "，" + when);
+                rowHead.setOnClickListener(v -> Toast.makeText(this, when, Toast.LENGTH_SHORT).show());
             }
-            String reset = Dashboard.resetLabel(row, now);
-            if (!reset.isEmpty()) {
-                space(box, 5);
-                if (row.reset > 0) reset += "  ·  " + Dashboard.time(row.reset);
-                TextView sub = text(reset, 11.5f, pal.muted, false);
-                sub.setFontFeatureSettings("tnum");
-                box.addView(sub);
+            box.addView(rowHead);
+            if (Double.isFinite(row.percent)) {
+                space(box, 7);
+                int fill = stale ? ((pal.muted & 0x00FFFFFF) | 0x66000000) : QuotaStyle.barColor(p.id, row.percent, pal);
+                box.addView(new QuotaBar(this, row.percent, pal.surfaceAlt, fill), -1, dp(6));
             }
         }
         content.addView(box);
@@ -549,66 +645,273 @@ public final class DashboardActivity extends Activity {
         card.addView(text(noSnapshotYet ? "正在等待第一份配额快照" : "已隐藏全部服务", 16, pal.ink, true));
         space(card, 6);
         TextView desc = text(noSnapshotYet
-                ? "请确认 Mac 已运行上报任务，或点击右上角刷新按钮同步。"
+                ? "确认 Mac 上的上报任务在运行，然后点右上角刷新。"
                 : "点上方筛选标签重新开启需要显示的服务。", 13, pal.muted, false);
         desc.setGravity(Gravity.CENTER);
         card.addView(desc);
         content.addView(card);
     }
 
-    private void onboarding(QuotaStyle.AppPalette pal) {
-        content.addView(text("连接你的 Mac", 29, pal.ink, true));
+    // MARK: - Pairing
+
+    private TextView stepTitle(String number, String title, QuotaStyle.AppPalette pal, LinearLayout parent) {
+        LinearLayout row = line();
+        TextView n = text(number, 12f, pal.accent, true);
+        n.setGravity(Gravity.CENTER);
+        n.setBackground(shape(pal.accentSoft, 11));
+        row.addView(n, dp(22), dp(22));
+        space(row, 9);
+        TextView t = text(title, 14.5f, pal.ink, true);
+        expand(row, t);
+        parent.addView(row);
+        return t;
+    }
+
+    private EditText styledInput(String value, String hint, int inputType, QuotaStyle.AppPalette pal) {
+        EditText edit = new EditText(this);
+        edit.setText(value);
+        edit.setHint(hint);
+        edit.setHintTextColor(pal.muted);
+        edit.setTextColor(pal.ink);
+        edit.setTextSize(15f);
+        edit.setInputType(inputType);
+        edit.setSingleLine(true);
+        edit.setBackground(borderedShape(pal.surfaceAlt, pal.line, 13));
+        edit.setPadding(dp(13), dp(12), dp(13), dp(12));
+        return edit;
+    }
+
+    private void pairingForm(QuotaStyle.AppPalette pal) {
+        pairFormShown = true;
+        content.addView(text(repairing ? "重新配对" : "配对你的服务器", 28, pal.ink, true));
         space(content, 6);
-        content.addView(text("实时同步 AI 编程配额至手机与 OPPO ColorOS 桌面卡片。", 14.5f, pal.muted, false));
-        space(content, 20);
+        content.addView(text("输入中转服务器地址和服务器上显示的 8 位配对码，不需要传任何文件。", 14, pal.muted, false));
+        space(content, 18);
 
-        LinearLayout hero = vertical(20);
-        hero.setBackground(heroBackground(pal));
-        hero.addView(icon(R.drawable.ic_file, 0xffA7F3D0), dp(32), dp(32));
-        space(hero, 14);
-        hero.addView(text("pairing.json", 24, 0xffffffff, true));
-        space(hero, 6);
-        hero.addView(text("包含中转 HTTPS 地址与只读访问令牌。导入后使用 Android Keystore 硬件级加密保存，原文件可随时删除。",
-                13.5f, 0xffDDD8EE, false));
-        content.addView(hero);
+        LinearLayout card = vertical(0);
+        card.setPadding(dp(16), dp(16), dp(16), dp(18));
+        card.setBackground(borderedShape(pal.surface, pal.line, 22));
 
-        space(content, 16);
-        LinearLayout stepCard = vertical(16);
-        stepCard.setBackground(borderedShape(pal.surface, pal.line, 20));
-        stepCard.addView(text("在 Mac 上获取配对文件", 15.5f, pal.ink, true));
-        space(stepCard, 5);
-        stepCard.addView(text("打开访达按下 ⇧⌘G，粘贴下方路径并将文件发送至手机：", 13, pal.muted, false));
-        space(stepCard, 10);
+        stepTitle("1", "服务器地址", pal, card);
+        space(card, 8);
+        String saved = store.pairOrigin();
+        if (saved.isEmpty() && !store.endpoint().isEmpty()) {
+            try { saved = QuotaStore.origin(store.endpoint()); } catch (IllegalArgumentException ignored) { saved = ""; }
+        }
+        pairAddress = styledInput(saved.replaceFirst("^https://", ""), "quota.example.com",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, pal);
+        pairAddress.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+        card.addView(pairAddress, -1, -2);
 
-        LinearLayout pathBox = line();
-        pathBox.setPadding(dp(12), dp(10), dp(10), dp(10));
-        pathBox.setBackground(shape(pal.surfaceAlt, 12));
-        TextView path = text(QuotaStyle.PAIRING_PATH, 12f, pal.accent, false);
-        path.setTypeface(Typeface.MONOSPACE);
-        path.setTextIsSelectable(true);
-        expand(pathBox, path);
-        space(pathBox, 8);
+        space(card, 18);
+        stepTitle("2", "在服务器上运行", pal, card);
+        space(card, 8);
+        LinearLayout cmdBox = line();
+        cmdBox.setPadding(dp(13), dp(9), dp(9), dp(9));
+        cmdBox.setBackground(shape(pal.surfaceAlt, 12));
+        TextView cmd = text(PAIR_COMMAND, 14.5f, pal.ink, true);
+        cmd.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        cmd.setTextIsSelectable(true);
+        expand(cmdBox, cmd);
         LinearLayout copyBtn = line();
-        copyBtn.setPadding(dp(9), dp(6), dp(9), dp(6));
+        copyBtn.setPadding(dp(9), dp(6), dp(10), dp(6));
         copyBtn.addView(icon(R.drawable.ic_copy, pal.accent), dp(14), dp(14));
         space(copyBtn, 4);
         copyBtn.addView(text("复制", 12f, pal.accent, true));
         tappable(copyBtn, shape(pal.accentSoft, 9), pal.ripple, () -> {
             ClipboardManager cm = getSystemService(ClipboardManager.class);
             if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("CodexBar Pairing Path", QuotaStyle.PAIRING_PATH));
-                Toast.makeText(this, "已复制路径", Toast.LENGTH_SHORT).show();
+                cm.setPrimaryClip(ClipData.newPlainText("CodexBar", PAIR_COMMAND));
+                Toast.makeText(this, "已复制命令", Toast.LENGTH_SHORT).show();
             }
         });
-        pathBox.addView(copyBtn);
-        stepCard.addView(pathBox);
-        content.addView(stepCard);
+        cmdBox.addView(copyBtn);
+        card.addView(cmdBox, -1, -2);
+        space(card, 6);
+        card.addView(text("服务器上已有 CodexBar CLI 时改用 codexbar-mobile pair。配对码 10 分钟内有效，只能用一次。",
+                12, pal.muted, false));
 
-        space(content, 20);
-        primaryButton(content, "导入 pairing.json 配对文件", pal, this::importFile);
-        space(content, 10);
-        secondaryButton(content, "手动输入连接地址与令牌", pal, this::connection);
+        space(card, 18);
+        stepTitle("3", "输入 8 位配对码", pal, card);
+        space(card, 8);
+        pairCode = styledInput("", "K7QF2MXD", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, pal);
+        pairCode.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        pairCode.setTextSize(24f);
+        pairCode.setLetterSpacing(0.32f);
+        pairCode.setGravity(Gravity.CENTER);
+        pairCode.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        // Codes are upper-case letters and digits; O/I/L typed by mistake become 0/1 like on the server.
+        pairCode.setFilters(new InputFilter[]{(source, start, end, dest, dstart, dend) -> {
+            StringBuilder out = new StringBuilder();
+            for (int i = start; i < end; i++) {
+                char c = Character.toUpperCase(source.charAt(i));
+                if (c == 'O') c = '0';
+                else if (c == 'I' || c == 'L') c = '1';
+                if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')) out.append(c);
+            }
+            return out.toString().contentEquals(source.subSequence(start, end)) ? null : out.toString();
+        }, new InputFilter.LengthFilter(8)});
+        pairCode.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (pairError != null) pairError.setVisibility(View.GONE);
+                if (s.length() == 8 && !pairing && pairAddress.getText().toString().trim().length() > 0) submitPairing();
+            }
+        });
+        pairCode.setOnEditorActionListener((v, actionId, event) -> {
+            submitPairing();
+            return true;
+        });
+        card.addView(pairCode, -1, -2);
+
+        space(card, 10);
+        pairError = text("", 13, pal.crit, false);
+        pairError.setVisibility(View.GONE);
+        card.addView(pairError);
+        space(card, 10);
+        pairButton = primaryButton(card, "配对", pal, this::submitPairing);
+        if (repairing) {
+            space(card, 8);
+            TextView cancel = secondaryButton(card, "取消", pal, () -> {
+                repairing = false;
+                pairFormShown = false;
+                render();
+            });
+            cancel.setMinHeight(dp(44));
+        }
+        content.addView(card);
+
+        space(content, 14);
+        content.addView(text("配对后手机只保存自己的只读令牌（Android Keystore 加密）。在服务器上运行 codexbar devices "
+                + "可查看已配对的手机，codexbar revoke 可随时撤销。", 12, pal.muted, false));
+        if (saved.isEmpty()) pairAddress.requestFocus();
+        else pairCode.requestFocus();
     }
+
+    private String deviceName() {
+        String name = Build.VERSION.SDK_INT >= 25
+                ? Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME) : null;
+        if (name != null && !name.trim().isEmpty()) return name.trim();
+        String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER;
+        String model = Build.MODEL == null ? "Android" : Build.MODEL;
+        if (!maker.isEmpty() && !model.toLowerCase(Locale.ROOT).startsWith(maker.toLowerCase(Locale.ROOT))) {
+            model = maker.substring(0, 1).toUpperCase(Locale.ROOT) + maker.substring(1) + " " + model;
+        }
+        return model;
+    }
+
+    private void submitPairing() {
+        if (pairing || pairAddress == null || pairCode == null) return;
+        QuotaStyle.AppPalette pal = QuotaStyle.appPalette(this);
+        String address = pairAddress.getText().toString();
+        String code = pairCode.getText().toString();
+        pairing = true;
+        pairButton.setText("正在配对…");
+        pairButton.setAlpha(0.6f);
+        pairError.setVisibility(View.GONE);
+        InputMethodManager imm = getSystemService(InputMethodManager.class);
+        if (imm != null) imm.hideSoftInputFromWindow(pairCode.getWindowToken(), 0);
+        String name = deviceName();
+        new Thread(() -> {
+            String failure = null;
+            try { store.pair(address, code, name); }
+            catch (QuotaStore.PairingException e) { failure = e.getMessage(); }
+            String message = failure;
+            handler.post(() -> {
+                pairing = false;
+                if (isDestroyed()) return;
+                if (message == null) {
+                    Toast.makeText(this, "已配对，正在同步配额", Toast.LENGTH_SHORT).show();
+                    repairing = false;
+                    pairFormShown = false;
+                    QuotaJob.schedule(this);
+                    QuotaWidget.render(this);
+                    sync();
+                } else {
+                    pairButton.setText("配对");
+                    pairButton.setAlpha(1f);
+                    pairError.setText(message);
+                    pairError.setTextColor(pal.crit);
+                    pairError.setVisibility(View.VISIBLE);
+                    pairCode.requestFocus();
+                    pairCode.selectAll();
+                }
+            });
+        }, "codexbar-pair").start();
+    }
+
+    private void startRepair() {
+        repairing = true;
+        pairFormShown = false;
+        render();
+    }
+
+    // MARK: - Connection sheet
+
+    private void infoRow(LinearLayout parent, String label, String value, QuotaStyle.AppPalette pal) {
+        LinearLayout row = line();
+        row.setGravity(Gravity.TOP);
+        TextView l = text(label, 13, pal.muted, false);
+        row.addView(l, dp(64), -2);
+        TextView v = text(value, 13.5f, pal.ink, false);
+        v.setTextIsSelectable(true);
+        expand(row, v);
+        parent.addView(row);
+    }
+
+    private void connectionSheet() {
+        QuotaStyle.AppPalette pal = QuotaStyle.appPalette(this);
+        LinearLayout sheet = vertical(0);
+        Dialog dialog = createSheet(sheet, pal);
+        space(sheet, 14);
+        sheet.addView(text("连接设置", 20, pal.ink, true));
+        space(sheet, 14);
+        String server;
+        try { server = QuotaStore.origin(store.endpoint()); } catch (IllegalArgumentException e) { server = store.endpoint(); }
+        infoRow(sheet, "服务器", server, pal);
+        space(sheet, 9);
+        infoRow(sheet, "本机", deviceName(), pal);
+        space(sheet, 9);
+        infoRow(sheet, "状态", store.status(store.dashboard()), pal);
+        space(sheet, 18);
+        primaryButton(sheet, "重新配对", pal, () -> {
+            dialog.dismiss();
+            startRepair();
+        });
+        space(sheet, 9);
+        TextView disconnect = text("断开这台手机", 14.5f, pal.crit, true);
+        disconnect.setGravity(Gravity.CENTER);
+        disconnect.setMinHeight(dp(46));
+        tappable(disconnect, borderedShape(pal.surface, pal.line, 16), pal.ripple, () -> {
+            dialog.dismiss();
+            confirmDisconnect();
+        });
+        sheet.addView(disconnect, -1, -2);
+        space(sheet, 9);
+        secondaryButton(sheet, "完成", pal, dialog::dismiss);
+        dialog.show();
+    }
+
+    private void confirmDisconnect() {
+        new AlertDialog.Builder(this)
+                .setTitle("断开这台手机？")
+                .setMessage("手机会删除本机令牌和缓存的配额，并在服务器上撤销这台手机的访问。之后可以随时重新配对。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("断开", (d, w) -> new Thread(() -> {
+                    store.disconnect();
+                    handler.post(() -> {
+                        if (isDestroyed()) return;
+                        QuotaWidget.render(this);
+                        pairFormShown = false;
+                        render();
+                    });
+                }, "codexbar-disconnect").start())
+                .show();
+    }
+
+    // MARK: - Widget studio
 
     private Dialog createSheet(LinearLayout body, QuotaStyle.AppPalette pal) {
         Dialog dialog = new Dialog(this, R.style.SheetTheme);
@@ -643,7 +946,8 @@ public final class DashboardActivity extends Activity {
         space(sheet, 14);
         sheet.addView(text("OPPO / ColorOS 桌面卡片", 20, pal.ink, true));
         space(sheet, 4);
-        sheet.addView(text("可为 2×2、4×2、4×3 每个尺寸分别配置各 Agent 的显示窗口、排序与翻页/轮播策略，实时生效无需重装。", 12.5f, pal.muted, false));
+        sheet.addView(text("可为 2×2、4×2、4×3 每个尺寸分别配置各 Agent 的显示窗口、排序与翻页/轮播策略，实时生效无需重装。"
+                + "Mac 离线时卡片保留最后的数值并加删除线。", 12.5f, pal.muted, false));
 
         space(sheet, 14);
         primaryButton(sheet, "自定义各尺寸卡片与各 Agent 显示行为", pal, () -> {
@@ -679,7 +983,6 @@ public final class DashboardActivity extends Activity {
                     QuotaWidget.class, manager, dialog, pal);
         }
 
-        // ColorOS / Battery background sync helper
         PowerManager pm = getSystemService(PowerManager.class);
         boolean ignoringBattery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
         if (QuotaStyle.isColorOS() || !ignoringBattery) {
@@ -762,106 +1065,6 @@ public final class DashboardActivity extends Activity {
             syncing = false;
             if (!isDestroyed()) render();
         });
-    }
-
-    private EditText styledInput(String value, String hint, int inputType, QuotaStyle.AppPalette pal) {
-        EditText edit = new EditText(this);
-        edit.setText(value);
-        edit.setHint(hint);
-        edit.setHintTextColor(pal.muted);
-        edit.setTextColor(pal.ink);
-        edit.setTextSize(14.5f);
-        edit.setInputType(inputType);
-        edit.setBackground(borderedShape(pal.surfaceAlt, pal.line, 13));
-        edit.setPadding(dp(13), dp(12), dp(13), dp(12));
-        return edit;
-    }
-
-    private void connection() {
-        QuotaStyle.AppPalette pal = QuotaStyle.appPalette(this);
-        LinearLayout sheet = vertical(0);
-        Dialog dialog = createSheet(sheet, pal);
-        space(sheet, 14);
-        sheet.addView(text("连接设置", 20, pal.ink, true));
-        space(sheet, 4);
-        sheet.addView(text("通过 HTTPS 读取只读配额快照，令牌采用 Android Keystore 本地加密。", 12.5f, pal.muted, false));
-
-        space(sheet, 16);
-        sheet.addView(text("服务器 HTTPS 地址", 12.5f, pal.muted, true));
-        space(sheet, 6);
-        EditText address = styledInput(store.endpoint(), "https://example.com/codexbar-mobile/v1/snapshot",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, pal);
-        sheet.addView(address);
-
-        space(sheet, 12);
-        sheet.addView(text("读取令牌 (Bearer Token)", 12.5f, pal.muted, true));
-        space(sheet, 6);
-        EditText token = styledInput("", store.endpoint().isEmpty() ? "粘贴只读访问令牌" : "沿用当前已保存令牌可留空",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, pal);
-        sheet.addView(token);
-
-        space(sheet, 18);
-        primaryButton(sheet, "保存并同步", pal, () -> {
-            if (configure(address.getText().toString(), token.getText().toString().trim())) dialog.dismiss();
-        });
-        space(sheet, 9);
-        LinearLayout bottomRow = line();
-        TextView importBtn = text("导入配对文件", 13.5f, pal.accent, true);
-        importBtn.setGravity(Gravity.CENTER);
-        importBtn.setMinHeight(dp(44));
-        tappable(importBtn, shape(pal.accentSoft, 13), pal.ripple, () -> {
-            dialog.dismiss();
-            importFile();
-        });
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, -2, 1);
-        ip.rightMargin = dp(8);
-        bottomRow.addView(importBtn, ip);
-
-        TextView cancelBtn = text("取消", 13.5f, pal.muted, true);
-        cancelBtn.setGravity(Gravity.CENTER);
-        cancelBtn.setMinHeight(dp(44));
-        tappable(cancelBtn, shape(pal.surfaceAlt, 13), pal.ripple, dialog::dismiss);
-        bottomRow.addView(cancelBtn, new LinearLayout.LayoutParams(0, -2, 1));
-        sheet.addView(bottomRow);
-        dialog.show();
-    }
-
-    private boolean configure(String address, String token) {
-        try {
-            store.configure(address, token);
-            QuotaJob.schedule(this);
-            QuotaWidget.render(this);
-            QuotaJob.fetch(this, this::render);
-            return true;
-        } catch (Exception e) {
-            Toast.makeText(this, e instanceof IllegalArgumentException ? e.getMessage() : "无法保存配对信息",
-                    Toast.LENGTH_LONG).show();
-            return false;
-        }
-    }
-
-    private void importFile() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*");
-        startActivityForResult(intent, 7);
-    }
-
-    @Override protected void onActivityResult(int request, int result, Intent intent) {
-        super.onActivityResult(request, result, intent);
-        if (request != 7 || result != RESULT_OK || intent == null || intent.getData() == null) return;
-        try (InputStream stream = getContentResolver().openInputStream(intent.getData())) {
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            byte[] b = new byte[1024];
-            for (int n; (n = stream.read(b)) != -1;) {
-                if (buf.size() + n > 8192) throw new IllegalArgumentException();
-                buf.write(b, 0, n);
-            }
-            JSONObject pair = new JSONObject(buf.toString("UTF-8"));
-            configure(pair.getString("endpoint"), pair.getString("token"));
-        } catch (Exception invalid) {
-            Toast.makeText(this, "无法读取配对文件", Toast.LENGTH_LONG).show();
-        }
     }
 
     // Pill-capped horizontal quota bar rendered with anti-aliased round rects.

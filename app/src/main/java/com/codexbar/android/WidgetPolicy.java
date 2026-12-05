@@ -234,7 +234,7 @@ final class WidgetPolicy {
             int before = known.size();
             for (Dashboard.Row r : p.rows) {
                 if (r.label != null && !r.label.isEmpty()
-                        && !"尚无可用配额".equals(r.label) && !"主机读取失败".equals(r.label)) {
+                        && !Dashboard.NO_QUOTA.equals(r.label) && !Dashboard.READ_FAILED.equals(r.label)) {
                     known.add(r.label);
                 }
             }
@@ -251,7 +251,7 @@ final class WidgetPolicy {
         if (p != null) {
             for (Dashboard.Row r : p.rows) {
                 if (r.label != null && !r.label.isEmpty()
-                        && !"尚无可用配额".equals(r.label) && !"主机读取失败".equals(r.label)) {
+                        && !Dashboard.NO_QUOTA.equals(r.label) && !Dashboard.READ_FAILED.equals(r.label)) {
                     set.add(r.label);
                 }
             }
@@ -298,7 +298,7 @@ final class WidgetPolicy {
                 out.add(p);
                 continue;
             }
-            Dashboard.Provider copy = new Dashboard.Provider(p.id, p.name);
+            Dashboard.Provider copy = p.copyMeta();
             for (Dashboard.Row r : p.rows) {
                 if (!rule.hiddenWindows.contains(r.label)) copy.rows.add(r);
             }

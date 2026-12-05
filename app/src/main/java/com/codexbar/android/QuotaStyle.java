@@ -6,8 +6,6 @@ import android.os.Build;
 import java.util.Locale;
 
 final class QuotaStyle {
-    static final String PAIRING_PATH = "~/Library/Application Support/CodexBar Mobile/pairing.json";
-
     static final int THEME_AUTO = 0;
     static final int THEME_LIGHT = 1;
     static final int THEME_DARK = 2;

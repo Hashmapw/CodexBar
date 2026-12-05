@@ -1,0 +1,14 @@
+<!-- Release builds trust only system CAs. Debuggable test builds (build-apk.py with ANDROID_DEBUGGABLE=1) also trust
+     user-installed CAs so a local HTTPS relay can be exercised on an emulator. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system"/>
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user"/>
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

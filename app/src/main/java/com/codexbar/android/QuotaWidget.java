@@ -11,8 +11,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.StrikethroughSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.ArrayList;
@@ -130,6 +134,18 @@ public class QuotaWidget extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Launchers re-apply an update onto the existing views when the layout is unchanged, so a colour set in one state
+     * (stale, low) survives into the next unless every state sets its own. Auto theme keeps the day/night resource.
+     */
+    static void themedColor(RemoteViews views, int viewId, int colorRes, int resolved, QuotaStyle.WidgetPalette pal) {
+        if (pal.mode == QuotaStyle.THEME_AUTO && Build.VERSION.SDK_INT >= 31) {
+            views.setColorStateList(viewId, "setTextColor", colorRes);
+        } else {
+            views.setTextColor(viewId, resolved);
+        }
+    }
+
     private static void applyValueColor(RemoteViews views, int viewId, double percent,
             QuotaStyle.WidgetPalette pal, boolean forceExplicit) {
         if (Double.isFinite(percent) && percent < 10) {
@@ -138,7 +154,45 @@ public class QuotaWidget extends AppWidgetProvider {
             views.setTextColor(viewId, pal.mode == QuotaStyle.THEME_AUTO ? 0xffE07B00 : pal.warnValue);
         } else if (forceExplicit || pal.mode != QuotaStyle.THEME_AUTO) {
             views.setTextColor(viewId, pal.value);
+        } else {
+            themedColor(views, viewId, R.color.w_value, pal.value, pal);
         }
+    }
+
+    /** Last known values stay visible but struck through: the widget's way of saying "may have changed". */
+    static CharSequence valueText(String value, boolean stale) {
+        if (!stale || value == null || value.isEmpty()) return value == null ? "" : value;
+        SpannableString text = new SpannableString(value);
+        text.setSpan(new StrikethroughSpan(), 0, value.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return text;
+    }
+
+    static void applyStaleColor(RemoteViews views, int viewId, QuotaStyle.WidgetPalette pal) {
+        themedColor(views, viewId, R.color.w_muted, pal.muted, pal);
+    }
+
+    /** Value text and colour for one quota line, struck through and muted when the provider's data is stale. */
+    static void bindValue(RemoteViews views, int viewId, Dashboard.Row row, boolean stale, QuotaStyle.WidgetPalette pal,
+            boolean forceExplicit) {
+        String value = row != null ? row.value : "";
+        views.setTextViewText(viewId, valueText(value, stale));
+        if (stale) applyStaleColor(views, viewId, pal);
+        else applyValueColor(views, viewId, row != null ? row.percent : Double.NaN, pal, forceExplicit);
+    }
+
+    static void bindStatus(RemoteViews views, QuotaStore store, Dashboard data, QuotaStyle.WidgetPalette pal,
+            boolean compact) {
+        views.setTextViewText(R.id.status, compact ? store.shortStatus(data) : store.status(data));
+        int health = store.health(data);
+        boolean auto = pal.mode == QuotaStyle.THEME_AUTO;
+        if (health == QuotaStore.FAIL) views.setTextColor(R.id.status, auto ? 0xffE53935 : pal.critValue);
+        else if (health == QuotaStore.WARN) views.setTextColor(R.id.status, auto ? 0xffE07B00 : pal.warnValue);
+        else themedColor(views, R.id.status, R.color.w_muted, pal.muted, pal);
+    }
+
+    private static void headerColor(RemoteViews views, boolean stale, QuotaStyle.WidgetPalette pal) {
+        if (stale) views.setTextColor(R.id.header_title, pal.mode == QuotaStyle.THEME_AUTO ? 0xffE07B00 : pal.warnValue);
+        else themedColor(views, R.id.header_title, R.color.w_ink, pal.ink, pal);
     }
 
     static void render(Context ctx) {
@@ -151,7 +205,9 @@ public class QuotaWidget extends AppWidgetProvider {
         int[] ids = collectIds(ctx, manager);
         if (ids.length == 0) return;
 
-        long next = Long.MAX_VALUE, now = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        // Re-render when the cached data crosses the stale threshold, so the strikethrough appears without a sync.
+        long next = data.nextStaleAt(data.serverNow());
         PendingIntent open = PendingIntent.getActivity(ctx, 0, new Intent(ctx, DashboardActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent refreshIntent = store.endpoint().isEmpty() ? open : broadcast(ctx, REFRESH, 0, 1);
@@ -180,7 +236,7 @@ public class QuotaWidget extends AppWidgetProvider {
             QuotaStyle.WidgetPalette pal = QuotaStyle.widgetPalette(ctx, widgetTheme(ctx, id));
 
             if (kind == KIND_COMPACT) {
-                manager.updateAppWidget(id, buildCompact(ctx, id, store, providers, cfg, pal, open, refreshIntent, now));
+                manager.updateAppWidget(id, buildCompact(ctx, id, store, data, providers, cfg, pal, open, refreshIntent, now));
             } else if (kind == KIND_MEDIUM) {
                 manager.updateAppWidget(id, buildMedium(ctx, id, width, store, data, providers, cfg, pal, open, refreshIntent, now));
             } else {
@@ -201,9 +257,10 @@ public class QuotaWidget extends AppWidgetProvider {
         {R.id.slot3, R.id.s3_mark, R.id.s3_name, R.id.s3_val, R.id.s3_ok, R.id.s3_warn, R.id.s3_crit, R.id.s3_timer, R.id.s3_detail}
     };
 
-    private static RemoteViews buildCompact(Context ctx, int id, QuotaStore store, List<Dashboard.Provider> providers,
-            WidgetPolicy.ScopeConfig cfg, QuotaStyle.WidgetPalette pal, PendingIntent open,
-            PendingIntent refreshIntent, long now) {
+    private static RemoteViews buildCompact(Context ctx, int id, QuotaStore store, Dashboard data,
+            List<Dashboard.Provider> providers, WidgetPolicy.ScopeConfig cfg, QuotaStyle.WidgetPalette pal,
+            PendingIntent open, PendingIntent refreshIntent, long now) {
+        long serverNow = data.serverNow();
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_compact);
         boolean explicit = pal.mode != QuotaStyle.THEME_AUTO;
         if (explicit) {
@@ -222,6 +279,7 @@ public class QuotaWidget extends AppWidgetProvider {
 
         if (providers.isEmpty()) {
             views.setTextViewText(R.id.header_title, "AI 配额");
+            headerColor(views, false, pal);
             views.setViewVisibility(R.id.empty, View.VISIBLE);
             views.setViewVisibility(R.id.pager_box, View.GONE);
             for (int[] slot : COMPACT_IDS) views.setViewVisibility(slot[0], View.GONE);
@@ -241,7 +299,9 @@ public class QuotaWidget extends AppWidgetProvider {
                 if (!rule.hiddenWindows.contains(r.label)) visibleRows.add(r);
             }
             if (visibleRows.isEmpty()) visibleRows = p.rows;
-            views.setTextViewText(R.id.header_title, p.name);
+            boolean stale = data.isStale(p, serverNow);
+            views.setTextViewText(R.id.header_title, stale ? p.name + " · " + staleTag(data, serverNow) : p.name);
+            headerColor(views, stale, pal);
             views.setViewVisibility(R.id.pager_box, View.GONE);
             int limit = Math.min(perPage, visibleRows.size());
             for (int i = 0; i < 4; i++) {
@@ -249,7 +309,7 @@ public class QuotaWidget extends AppWidgetProvider {
                     views.setViewVisibility(COMPACT_IDS[i][0], View.VISIBLE);
                     views.setOnClickPendingIntent(COMPACT_IDS[i][0], open);
                     Dashboard.Row r = visibleRows.get(i);
-                    bindCompactSlot(views, i, p, r, QuotaStyle.label(r.label), pal, explicit, now);
+                    bindCompactSlot(views, i, p, r, QuotaStyle.label(r.label), pal, explicit, now, stale);
                 } else {
                     views.setViewVisibility(COMPACT_IDS[i][0], View.GONE);
                 }
@@ -258,7 +318,10 @@ public class QuotaWidget extends AppWidgetProvider {
         }
 
         // Multi-agent overview: show up to perPage Agents per page using each Agent's configured rule.
-        views.setTextViewText(R.id.header_title, "AI 配额");
+        int freshness = data.freshness(providers, serverNow);
+        boolean anyStale = freshness != Dashboard.FRESH;
+        views.setTextViewText(R.id.header_title, anyStale ? "AI 配额 · " + staleTag(data, serverNow) : "AI 配额");
+        headerColor(views, anyStale, pal);
         int totalPages = cfg.paging ? (providers.size() + perPage - 1) / perPage : 1;
         int page = cfg.paging ? Math.max(0, Math.min(totalPages - 1, configPrefs(ctx).getInt("page_" + id, 0))) : 0;
         if (totalPages > 1) {
@@ -288,9 +351,14 @@ public class QuotaWidget extends AppWidgetProvider {
             String title = compactSlotTitle(p, r);
             views.setViewVisibility(slotId, View.VISIBLE);
             views.setOnClickPendingIntent(slotId, open);
-            bindCompactSlot(views, i, p, r, title, pal, explicit, now);
+            bindCompactSlot(views, i, p, r, title, pal, explicit, now, data.isStale(p, serverNow));
         }
         return views;
+    }
+
+    /** Header tag for the 2x2 card, which has no status line: "Mac 离线" or "过时 22:10". */
+    static String staleTag(Dashboard data, long serverNow) {
+        return data.offlineAtFetch ? "Mac 离线" : "过时 " + Dashboard.when(data.generatedAt);
     }
 
     static String compactSlotTitle(Dashboard.Provider p, Dashboard.Row row) {
@@ -319,7 +387,7 @@ public class QuotaWidget extends AppWidgetProvider {
     }
 
     private static void bindCompactSlot(RemoteViews views, int idx, Dashboard.Provider p, Dashboard.Row row,
-            String title, QuotaStyle.WidgetPalette pal, boolean explicit, long now) {
+            String title, QuotaStyle.WidgetPalette pal, boolean explicit, long now, boolean stale) {
         int[] ids = COMPACT_IDS[idx];
         if (explicit) {
             views.setInt(ids[0], "setBackgroundResource", pal.cellRes);
@@ -330,9 +398,8 @@ public class QuotaWidget extends AppWidgetProvider {
         views.setImageViewResource(ids[1], QuotaStyle.mark(p.id));
         views.setTextViewText(ids[2], title);
         String val = row != null ? row.value : "";
-        views.setTextViewText(ids[3], val);
         views.setViewVisibility(ids[3], val.isEmpty() ? View.GONE : View.VISIBLE);
-        applyValueColor(views, ids[3], row != null ? row.percent : Double.NaN, pal, false);
+        bindValue(views, ids[3], row, stale, pal, false);
         bindBars(views, ids[4], ids[5], ids[6], row != null ? row.percent : Double.NaN);
 
         long rem = row != null ? row.reset - now : 0;
@@ -377,7 +444,8 @@ public class QuotaWidget extends AppWidgetProvider {
             views.setInt(R.id.next_page, "setColorFilter", pal.iconTint);
             views.setTextColor(R.id.page_label, pal.muted);
         }
-        views.setTextViewText(R.id.status, store.status(data));
+        bindStatus(views, store, data, pal, true);
+        long serverNow = data.serverNow();
         views.setOnClickPendingIntent(R.id.open, open);
         views.setOnClickPendingIntent(R.id.empty, open);
         views.setOnClickPendingIntent(R.id.refresh, refreshIntent);
@@ -433,17 +501,16 @@ public class QuotaWidget extends AppWidgetProvider {
             views.setImageViewResource(slot[1], QuotaStyle.mark(p.id));
             views.setTextViewText(slot[2], p.name);
             views.setTextViewText(slot[3], r0 != null ? QuotaStyle.label(r0.label) : "");
+            boolean stale = data.isStale(p, serverNow);
             String v0 = r0 != null ? r0.value : "";
-            views.setTextViewText(slot[4], v0);
             views.setViewVisibility(slot[4], v0.isEmpty() ? View.GONE : View.VISIBLE);
-            applyValueColor(views, slot[4], r0 != null ? r0.percent : Double.NaN, pal, false);
+            bindValue(views, slot[4], r0, stale, pal, false);
             bindBars(views, slot[5], slot[6], slot[7], r0 != null ? r0.percent : Double.NaN);
 
             if (r1 != null) {
                 views.setViewVisibility(slot[8], View.VISIBLE);
                 views.setTextViewText(slot[9], QuotaStyle.label(r1.label));
-                views.setTextViewText(slot[10], r1.value);
-                applyValueColor(views, slot[10], r1.percent, pal, false);
+                bindValue(views, slot[10], r1, stale, pal, false);
             } else {
                 views.setViewVisibility(slot[8], View.GONE);
             }
@@ -497,7 +564,7 @@ public class QuotaWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.pages, visible > 0 && playing ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.empty, visible == 0 ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "点此连接 CodexBar · 同步 Mac 配额" : "暂无可见配额 · 打开应用查看");
-        views.setTextViewText(R.id.status, store.status(data));
+        bindStatus(views, store, data, pal, false);
         views.setImageViewResource(R.id.rotate, playing ? R.drawable.ic_pause : R.drawable.ic_play);
         views.setContentDescription(R.id.rotate, playing ? "暂停轮播并返回滑动列表" : "自动轮播供应商");
         views.setOnClickPendingIntent(R.id.open, open);

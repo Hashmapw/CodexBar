@@ -33,6 +33,7 @@ public final class WidgetRows extends RemoteViewsService {
 
         return new RemoteViewsFactory() {
             final List<RemoteViews> views = new ArrayList<>();
+            Dashboard data = new Dashboard();
 
             public void onCreate() { onDataSetChanged(); }
 
@@ -40,8 +41,8 @@ public final class WidgetRows extends RemoteViewsService {
                 QuotaStore store = new QuotaStore(WidgetRows.this);
                 WidgetPolicy policy = new WidgetPolicy(WidgetRows.this);
                 WidgetPolicy.ScopeConfig cfg = policy.effective(QuotaWidget.KIND_FULL, widgetId);
-                List<Dashboard.Provider> ordered = WidgetPolicy.orderedProviders(
-                        store.dashboard(), cfg, store.hidden(), true);
+                data = store.dashboard();
+                List<Dashboard.Provider> ordered = WidgetPolicy.orderedProviders(data, cfg, store.hidden(), true);
                 List<Dashboard.Provider> providers = WidgetPolicy.filterFullRows(ordered, cfg);
                 QuotaStyle.WidgetPalette pal = QuotaStyle.widgetPalette(
                         getApplicationContext(), QuotaWidget.widgetTheme(WidgetRows.this, widgetId));
@@ -50,7 +51,7 @@ public final class WidgetRows extends RemoteViewsService {
                 int actualCols = Math.max(1, Math.min(columns, providers.size()));
                 for (int start = 0; start < providers.size(); start += columns) {
                     List<Dashboard.Provider> group = providers.subList(start, Math.min(start + columns, providers.size()));
-                    addGroup(views, group, actualCols, pageSize, pal, now);
+                    addGroup(views, group, actualCols, pageSize, pal, now, data);
                 }
             }
 
@@ -65,12 +66,12 @@ public final class WidgetRows extends RemoteViewsService {
     }
 
     private void addGroup(List<RemoteViews> views, List<Dashboard.Provider> providers, int columns, int pageSize,
-            QuotaStyle.WidgetPalette pal, long now) {
+            QuotaStyle.WidgetPalette pal, long now, Dashboard data) {
         int depth = 0;
         for (Dashboard.Provider p : providers) depth = Math.max(depth, p.rows.size());
         if (pageSize == 0) {
             views.add(buildSection(providers, columns, pal));
-            for (int row = 0; row < depth; row++) views.add(buildRow(providers, columns, row, pal, now));
+            for (int row = 0; row < depth; row++) views.add(buildRow(providers, columns, row, pal, now, data));
             return;
         }
         for (int start = 0; start < Math.max(1, depth); start += pageSize) {
@@ -78,7 +79,7 @@ public final class WidgetRows extends RemoteViewsService {
             page.removeAllViews(R.id.section_content);
             page.addView(R.id.section_content, buildSection(providers, columns, pal));
             for (int row = start; row < Math.min(start + pageSize, depth); row++) {
-                page.addView(R.id.section_content, buildRow(providers, columns, row, pal, now));
+                page.addView(R.id.section_content, buildRow(providers, columns, row, pal, now, data));
             }
             page.setOnClickFillInIntent(R.id.section_content, new Intent());
             views.add(page);
@@ -110,7 +111,8 @@ public final class WidgetRows extends RemoteViewsService {
     }
 
     private RemoteViews buildRow(List<Dashboard.Provider> providers, int columns, int row,
-            QuotaStyle.WidgetPalette pal, long now) {
+            QuotaStyle.WidgetPalette pal, long now, Dashboard data) {
+        long serverNow = data.serverNow();
         RemoteViews line = new RemoteViews(getPackageName(), R.layout.widget_grid_row);
         line.setOnClickFillInIntent(R.id.row_root, new Intent());
         boolean explicit = pal.mode != QuotaStyle.THEME_AUTO;
@@ -132,9 +134,12 @@ public final class WidgetRows extends RemoteViewsService {
                 line.setTextColor(ids[1], pal.muted);
             }
             line.setTextViewText(ids[1], QuotaStyle.label(item.label));
-            line.setTextViewText(ids[2], item.value);
+            boolean stale = data.isStale(provider, serverNow);
+            line.setTextViewText(ids[2], QuotaWidget.valueText(item.value, stale));
             line.setViewVisibility(ids[2], item.value.isEmpty() ? View.GONE : View.VISIBLE);
-            if (Double.isFinite(item.percent) && item.percent < 10) {
+            if (stale) {
+                QuotaWidget.applyStaleColor(line, ids[2], pal);
+            } else if (Double.isFinite(item.percent) && item.percent < 10) {
                 line.setTextColor(ids[2], explicit ? pal.critValue : 0xffE53935);
             } else if (Double.isFinite(item.percent) && item.percent < 25) {
                 line.setTextColor(ids[2], explicit ? pal.warnValue : 0xffE07B00);

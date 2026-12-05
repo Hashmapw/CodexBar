@@ -11,8 +11,9 @@ ROOT = Path(__file__).resolve().parent
 SDK = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or (Path.home() / "Library/Android/sdk"))
 TOOLS = SDK / "build-tools/34.0.0"
 ANDROID = SDK / "platforms/android-34/android.jar"
-VERSION_NAME = os.environ.get("ANDROID_VERSION_NAME", "1.0")
-VERSION_CODE = os.environ.get("ANDROID_VERSION_CODE", "8")
+VERSION_NAME = os.environ.get("ANDROID_VERSION_NAME", "1.1")
+VERSION_CODE = os.environ.get("ANDROID_VERSION_CODE", "9")
+DEBUGGABLE = os.environ.get("ANDROID_DEBUGGABLE") == "1"
 SRC = ROOT / "src/main"
 OUT = ROOT / "build"
 OUT.mkdir(exist_ok=True)
@@ -29,7 +30,11 @@ with tempfile.TemporaryDirectory(dir=OUT) as workspace:
     gen = tmp / "gen"
     gen.mkdir()
     manifest = tmp / "AndroidManifest.xml"
-    manifest.write_text((SRC / manifest.name).read_text().replace("<manifest ", '<manifest package="com.codexbar.android" ', 1))
+    text = (SRC / manifest.name).read_text().replace("<manifest ", '<manifest package="com.codexbar.android" ', 1)
+    if DEBUGGABLE:
+        # Test builds only: lets the network security config's debug-overrides trust a local test CA.
+        text = text.replace("<application ", '<application android:debuggable="true" ', 1)
+    manifest.write_text(text)
     run(TOOLS / "aapt2", "compile", "--dir", SRC / "res", "-o", tmp / "res.zip")
     run(TOOLS / "aapt2", "link", "-I", ANDROID, "--manifest", manifest, "--min-sdk-version", "26",
         "--target-sdk-version", "34", "--version-code", VERSION_CODE, "--version-name", VERSION_NAME,
@@ -61,7 +66,7 @@ with tempfile.TemporaryDirectory(dir=OUT) as workspace:
                 "-alias", "codexbar", "-dname", "CN=CodexBar Android", "-keyalg", "RSA", "-keysize", "3072",
                 "-validity", "10000", "-noprompt")
 
-    apk = tmp / "CodexBar.apk"
+    apk = tmp / ("CodexBar-debuggable.apk" if DEBUGGABLE else "CodexBar.apk")
     run(TOOLS / "apksigner", "sign", "--ks", key, "--ks-pass", f"pass:{signing_pass}", "--out", apk, tmp / "aligned.apk")
     run(TOOLS / "apksigner", "verify", "--verbose", apk)
     apk.replace(OUT / apk.name)

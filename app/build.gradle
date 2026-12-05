@@ -9,8 +9,8 @@ android {
         applicationId 'com.codexbar.android'
         minSdk 26
         targetSdk 34
-        versionCode 8
-        versionName '1.0'
+        versionCode 9
+        versionName '1.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

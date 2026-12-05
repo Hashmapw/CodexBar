@@ -8,13 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Android versionName (e.g. 1.0)
+        description: Android versionName (e.g. 1.1)
         type: string
-        default: '1.0'
+        default: '1.1'
       tag:
-        description: Release tag name (e.g. android-v1.0)
+        description: Release tag name (e.g. android-v1.1)
         type: string
-        default: 'android-v1.0'
+        default: 'android-v1.1'
 
 permissions: {}
 
@@ -42,7 +42,7 @@ jobs:
             TAG="$REF_NAME"
             VERSION="${TAG#android-v}"
           else
-            VERSION="${INPUT_VERSION:-1.0}"
+            VERSION="${INPUT_VERSION:-1.1}"
             TAG="${INPUT_TAG:-android-v${VERSION}}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -93,7 +93,8 @@ jobs:
           ### 主要特性
           - **OPPO / ColorOS 原生桌面卡片**：提供 \`2×2 紧凑四服务速览卡\`、\`4×2 横向双栏/三栏卡\`、\`4×3 全景滑动/轮播大卡\`，支持水生圆角、系统深浅色无缝切换、卡片叠放与长按「编辑」单卡定制。
           - **周限优先总览**：首页与速览卡片默认优先展示各 AI 服务的**周限重置**进度与倒计时，余量偏低自动琥珀黄/珊瑚红高亮预警。
-          - **安全只读同步**：导入 Mac 生成的 \`pairing.json\` 后采用 Android Keystore 硬件级加密存储只读令牌。
+          - **8 位配对码**：在手机输入服务器地址，再输入服务器上 \`codexbar pair\` 显示的 8 位配对码即可连接，不再传输配对文件；每台手机持有自己的只读令牌（Android Keystore 加密），可在服务器上用 \`codexbar devices\` / \`codexbar revoke\` 管理。
+          - **离线照常显示**：Mac 离线或某个服务读取失败时，保留最后一次同步的额度并标记为过时，桌面卡片以删除线显示过时数值。
 
           ### 手机直接下载安装
           下载下方 **\`CodexBar-${VERSION}.apk\`**（或 \`CodexBar.apk\`）在手机上安装即可。
