@@ -1,10 +1,14 @@
 <resources>
-    <string name="widget_desc_full">多栏分组显示 AI 供应商配额、进度条与重置倒计时，支持滑动与自动轮播（推荐 4×3 / 4×4）</string>
-    <string name="widget_desc_medium">OPPO 4×2 横向双栏/三栏桌面卡片，直观展示核心配额进度与倒计时，支持叠放卡片</string>
-    <string name="widget_desc_compact">OPPO 2×2 紧凑方形卡片，同屏展示 4 款 Agent 最紧缺配额（Antigravity 默认 Gemini 5h），支持叠放卡片</string>
+    <string name="widget_desc_full">ColorOS 水生全景卡片 · 多栏分组展示 AI 配额与重置倒计时，支持滑动与轮播（4×3）</string>
+    <string name="widget_desc_medium">ColorOS 水生横向卡片 · 双栏/三栏直观对比核心配额进度与倒计时，支持叠放（4×2）</string>
+    <string name="widget_desc_compact">ColorOS 水生方形卡片 · 紧凑速览 4 款 Agent 最紧缺配额，原生支持桌面叠放（2×2）</string>
+    <style name="SheetAnim" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/sheet_exit</item>
+    </style>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:colorAccent">#4F46E5</item>
+        <item name="android:colorAccent">#0066FF</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">@color/app_bg</item>
         <item name="android:navigationBarColor">@color/app_bg</item>
@@ -15,6 +19,8 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsFloating">true</item>
         <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:colorAccent">#4F46E5</item>
+        <item name="android:backgroundDimAmount">0.42</item>
+        <item name="android:windowAnimationStyle">@style/SheetAnim</item>
+        <item name="android:colorAccent">#0066FF</item>
     </style>
 </resources>

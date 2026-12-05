@@ -8,7 +8,6 @@ import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 public final class WidgetRows extends RemoteViewsService {
     private static final int[][] HEAD_COLS = new int[][]{
@@ -19,10 +18,10 @@ public final class WidgetRows extends RemoteViewsService {
     };
 
     private static final int[][] ROW_COLS = new int[][]{
-        {R.id.c0_box, R.id.c0_title, R.id.c0_val, R.id.c0_ok, R.id.c0_warn, R.id.c0_crit, R.id.c0_timer, R.id.c0_detail},
-        {R.id.c1_box, R.id.c1_title, R.id.c1_val, R.id.c1_ok, R.id.c1_warn, R.id.c1_crit, R.id.c1_timer, R.id.c1_detail},
-        {R.id.c2_box, R.id.c2_title, R.id.c2_val, R.id.c2_ok, R.id.c2_warn, R.id.c2_crit, R.id.c2_timer, R.id.c2_detail},
-        {R.id.c3_box, R.id.c3_title, R.id.c3_val, R.id.c3_ok, R.id.c3_warn, R.id.c3_crit, R.id.c3_timer, R.id.c3_detail}
+        {R.id.c0_box, R.id.c0_title, R.id.c0_val, R.id.c0_ok, R.id.c0_warn, R.id.c0_crit, R.id.c0_stale, R.id.c0_timer, R.id.c0_detail},
+        {R.id.c1_box, R.id.c1_title, R.id.c1_val, R.id.c1_ok, R.id.c1_warn, R.id.c1_crit, R.id.c1_stale, R.id.c1_timer, R.id.c1_detail},
+        {R.id.c2_box, R.id.c2_title, R.id.c2_val, R.id.c2_ok, R.id.c2_warn, R.id.c2_crit, R.id.c2_stale, R.id.c2_timer, R.id.c2_detail},
+        {R.id.c3_box, R.id.c3_title, R.id.c3_val, R.id.c3_ok, R.id.c3_warn, R.id.c3_crit, R.id.c3_stale, R.id.c3_timer, R.id.c3_detail}
     };
 
     @Override public RemoteViewsFactory onGetViewFactory(Intent intent) {
@@ -99,10 +98,8 @@ public final class WidgetRows extends RemoteViewsService {
             } else {
                 Dashboard.Provider p = providers.get(col);
                 section.setViewVisibility(ids[0], View.VISIBLE);
-                if (explicit) {
-                    section.setInt(ids[0], "setBackgroundResource", pal.pillRes);
-                    section.setTextColor(ids[2], pal.ink);
-                }
+                section.setInt(ids[0], "setBackgroundResource", pal.pillRes);
+                QuotaWidget.themedColor(section, ids[2], R.color.w_ink, pal.ink, pal);
                 section.setImageViewResource(ids[1], QuotaStyle.mark(p.id));
                 section.setTextViewText(ids[2], p.name);
             }
@@ -129,10 +126,8 @@ public final class WidgetRows extends RemoteViewsService {
             }
             Dashboard.Row item = provider.rows.get(row);
             line.setViewVisibility(ids[0], View.VISIBLE);
-            if (explicit) {
-                line.setInt(ids[0], "setBackgroundResource", pal.cellRes);
-                line.setTextColor(ids[1], pal.muted);
-            }
+            line.setInt(ids[0], "setBackgroundResource", pal.cellRes);
+            QuotaWidget.themedColor(line, ids[1], R.color.w_muted, pal.muted, pal);
             line.setTextViewText(ids[1], QuotaStyle.label(item.label));
             boolean stale = data.isStale(provider, serverNow);
             line.setTextViewText(ids[2], QuotaWidget.valueText(item.value, stale));
@@ -140,16 +135,16 @@ public final class WidgetRows extends RemoteViewsService {
             if (stale) {
                 QuotaWidget.applyStaleColor(line, ids[2], pal);
             } else if (Double.isFinite(item.percent) && item.percent < 10) {
-                line.setTextColor(ids[2], explicit ? pal.critValue : 0xffE53935);
+                line.setTextColor(ids[2], explicit ? pal.critValue : 0xffE11D48);
             } else if (Double.isFinite(item.percent) && item.percent < 25) {
-                line.setTextColor(ids[2], explicit ? pal.warnValue : 0xffE07B00);
+                line.setTextColor(ids[2], explicit ? pal.warnValue : 0xffD97706);
             } else if (!explicit && Build.VERSION.SDK_INT >= 31) {
                 line.setColorStateList(ids[2], "setTextColor", R.color.w_value);
             } else {
                 line.setTextColor(ids[2], pal.value);
             }
-            QuotaWidget.bindBars(line, ids[3], ids[4], ids[5], item.percent);
-            QuotaWidget.bindCountdown(line, ids[6], ids[7], item, now, pal, explicit);
+            QuotaWidget.bindBars(line, ids[3], ids[4], ids[5], ids[6], item.percent, stale);
+            QuotaWidget.bindCountdown(line, ids[7], ids[8], item, now, pal, explicit);
         }
         return line;
     }

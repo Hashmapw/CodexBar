@@ -1,12 +1,13 @@
 <resources>
-    <color name="app_bg">#F4F6FB</color>
-    <color name="w_bg_start">#FCFDFF</color>
-    <color name="w_bg_end">#F4F6FB</color>
-    <color name="w_cell">#ECF0F8</color>
-    <color name="w_pill">#E4E9F4</color>
-    <color name="w_ink">#171A24</color>
-    <color name="w_muted">#636B7E</color>
-    <color name="w_value">#171A24</color>
-    <color name="w_icon_tint">#3D4558</color>
+    <color name="app_bg">#F4F7FB</color>
+    <color name="w_bg_start">#FFFFFF</color>
+    <color name="w_bg_end">#F5F8FD</color>
+    <color name="w_bg_stroke">#120F172A</color>
+    <color name="w_cell">#EEF3FA</color>
+    <color name="w_pill">#E6ECF6</color>
+    <color name="w_ink">#121826</color>
+    <color name="w_muted">#687387</color>
+    <color name="w_value">#121826</color>
+    <color name="w_icon_tint">#384357</color>
     <color name="w_mark_bg">#FFFFFF</color>
 </resources>

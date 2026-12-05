@@ -1,4 +1,4 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#E4E9F4"/>
+    <solid android:color="#E6ECF6"/>
     <corners android:radius="@dimen/widget_pill_radius"/>
 </shape>

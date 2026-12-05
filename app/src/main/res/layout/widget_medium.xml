@@ -2,22 +2,26 @@
     android:id="@android:id/background"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_bg"
-    android:paddingHorizontal="12dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+    android:paddingHorizontal="12.5dp" android:paddingTop="10.5dp" android:paddingBottom="10.5dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
         <LinearLayout android:id="@+id/open" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:gravity="center_vertical">
-            <ImageView android:src="@drawable/ic_quota" android:layout_width="20dp" android:layout_height="20dp"
+            <ImageView android:src="@drawable/ic_quota" android:layout_width="19dp" android:layout_height="19dp"
                 android:importantForAccessibility="no"/>
             <TextView android:id="@+id/header_title" android:text="AI 配额" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:layout_marginStart="6dp"
-                android:textSize="13.5sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
-            <TextView android:id="@+id/status" android:text="打开应用连接 Mac" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:layout_marginStart="7dp" android:maxLines="1" android:ellipsize="end"
-                android:textSize="10.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+                android:textSize="13.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+            <ImageView android:id="@+id/status_dot" android:src="@drawable/widget_dot_ok"
+                android:layout_width="5.5dp" android:layout_height="5.5dp" android:layout_marginStart="7dp"
+                android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/status" android:text="待连接" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:layout_marginStart="4.5dp" android:maxLines="1" android:ellipsize="end"
+                android:textSize="10.5sp" android:fontFeatureSettings="tnum" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
         </LinearLayout>
         <LinearLayout android:id="@+id/pager_box" android:visibility="gone" android:layout_width="wrap_content"
             android:layout_height="26dp" android:gravity="center_vertical" android:background="@drawable/widget_pill_auto"
-            android:paddingHorizontal="2dp" android:layout_marginEnd="5dp">
+            android:paddingHorizontal="3dp" android:layout_marginEnd="5dp">
             <ImageView android:id="@+id/prev_page" android:src="@drawable/ic_chevron_left" android:tint="@color/w_icon_tint"
                 android:padding="5dp" android:contentDescription="上一页" android:layout_width="24dp" android:layout_height="24dp"/>
             <TextView android:id="@+id/page_label" android:text="1/2" android:textSize="10sp" android:fontFeatureSettings="tnum"
@@ -31,43 +35,49 @@
     </LinearLayout>
 
     <TextView android:id="@+id/empty" android:visibility="gone" android:gravity="center"
-        android:text="点此连接 CodexBar · 同步 Mac 配额" android:textSize="12.5sp" android:textColor="@color/w_muted"
+        android:text="轻点连接 Mac 同步配额" android:textSize="12.5sp" android:textColor="@color/w_muted"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
 
     <LinearLayout android:id="@+id/cards_row" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:layout_marginTop="7dp" android:orientation="horizontal" android:baselineAligned="false">
+        android:layout_weight="1" android:layout_marginTop="7.5dp" android:orientation="horizontal" android:baselineAligned="false">
         <LinearLayout android:id="@+id/m0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
             android:orientation="vertical" android:background="@drawable/widget_cell_auto"
-            android:paddingHorizontal="9dp" android:paddingVertical="6dp">
+            android:paddingHorizontal="9.5dp" android:paddingVertical="7dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
                 <ImageView android:id="@+id/m0_mark" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
-                    android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no"/>
+                    android:layout_width="16.5dp" android:layout_height="16.5dp" android:importantForAccessibility="no"/>
                 <TextView android:id="@+id/m0_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:layout_marginStart="5dp" android:maxLines="1" android:ellipsize="end"
-                    android:textSize="11.5sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+                    android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                    android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" android:gravity="center_vertical">
+                android:layout_marginTop="4.5dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/m0_w0_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
                 <TextView android:id="@+id/m0_w0_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:textColor="@color/w_value" android:includeFontPadding="false"/>
+                    android:textSize="13.5sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                    android:textColor="@color/w_value" android:includeFontPadding="false"/>
             </LinearLayout>
             <ProgressBar android:id="@+id/m0_ok" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
             <ProgressBar android:id="@+id/m0_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
             <ProgressBar android:id="@+id/m0_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+            <ProgressBar android:id="@+id/m0_stale" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
+                android:max="1000" android:progressDrawable="@drawable/widget_prog_stale"/>
             <LinearLayout android:id="@+id/m0_w1_box" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="3.5dp" android:gravity="center_vertical">
+                android:layout_marginTop="4dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/m0_w1_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:maxLines="1" android:ellipsize="end" android:textSize="9.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
                 <TextView android:id="@+id/m0_w1_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="10.5sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+                    android:textSize="10.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                    android:fontFeatureSettings="tnum" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             </LinearLayout>
             <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
             <Chronometer android:id="@+id/m0_timer" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -77,37 +87,43 @@
         </LinearLayout>
 
         <LinearLayout android:id="@+id/m1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:layout_marginStart="6dp" android:orientation="vertical" android:background="@drawable/widget_cell_auto"
-            android:paddingHorizontal="9dp" android:paddingVertical="6dp">
+            android:layout_marginStart="6.5dp" android:orientation="vertical" android:background="@drawable/widget_cell_auto"
+            android:paddingHorizontal="9.5dp" android:paddingVertical="7dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
                 <ImageView android:id="@+id/m1_mark" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
-                    android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no"/>
+                    android:layout_width="16.5dp" android:layout_height="16.5dp" android:importantForAccessibility="no"/>
                 <TextView android:id="@+id/m1_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:layout_marginStart="5dp" android:maxLines="1" android:ellipsize="end"
-                    android:textSize="11.5sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+                    android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                    android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" android:gravity="center_vertical">
+                android:layout_marginTop="4.5dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/m1_w0_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
                 <TextView android:id="@+id/m1_w0_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:textColor="@color/w_value" android:includeFontPadding="false"/>
+                    android:textSize="13.5sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                    android:textColor="@color/w_value" android:includeFontPadding="false"/>
             </LinearLayout>
             <ProgressBar android:id="@+id/m1_ok" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
             <ProgressBar android:id="@+id/m1_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
             <ProgressBar android:id="@+id/m1_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+            <ProgressBar android:id="@+id/m1_stale" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
+                android:max="1000" android:progressDrawable="@drawable/widget_prog_stale"/>
             <LinearLayout android:id="@+id/m1_w1_box" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="3.5dp" android:gravity="center_vertical">
+                android:layout_marginTop="4dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/m1_w1_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:maxLines="1" android:ellipsize="end" android:textSize="9.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
                 <TextView android:id="@+id/m1_w1_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="10.5sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+                    android:textSize="10.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                    android:fontFeatureSettings="tnum" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             </LinearLayout>
             <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
             <Chronometer android:id="@+id/m1_timer" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -117,37 +133,43 @@
         </LinearLayout>
 
         <LinearLayout android:id="@+id/m2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:layout_marginStart="6dp" android:orientation="vertical" android:background="@drawable/widget_cell_auto"
-            android:paddingHorizontal="9dp" android:paddingVertical="6dp">
+            android:layout_marginStart="6.5dp" android:orientation="vertical" android:background="@drawable/widget_cell_auto"
+            android:paddingHorizontal="9.5dp" android:paddingVertical="7dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
                 <ImageView android:id="@+id/m2_mark" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
-                    android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no"/>
+                    android:layout_width="16.5dp" android:layout_height="16.5dp" android:importantForAccessibility="no"/>
                 <TextView android:id="@+id/m2_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:layout_marginStart="5dp" android:maxLines="1" android:ellipsize="end"
-                    android:textSize="11.5sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+                    android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                    android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" android:gravity="center_vertical">
+                android:layout_marginTop="4.5dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/m2_w0_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
                 <TextView android:id="@+id/m2_w0_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:textColor="@color/w_value" android:includeFontPadding="false"/>
+                    android:textSize="13.5sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
+                    android:textColor="@color/w_value" android:includeFontPadding="false"/>
             </LinearLayout>
             <ProgressBar android:id="@+id/m2_ok" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_ok"/>
             <ProgressBar android:id="@+id/m2_warn" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_warn"/>
             <ProgressBar android:id="@+id/m2_crit" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
-                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="2.5dp"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
                 android:max="1000" android:progressDrawable="@drawable/widget_prog_crit"/>
+            <ProgressBar android:id="@+id/m2_stale" style="?android:attr/progressBarStyleHorizontal" android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="3dp"
+                android:max="1000" android:progressDrawable="@drawable/widget_prog_stale"/>
             <LinearLayout android:id="@+id/m2_w1_box" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="3.5dp" android:gravity="center_vertical">
+                android:layout_marginTop="4dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/m2_w1_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:maxLines="1" android:ellipsize="end" android:textSize="9.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
                 <TextView android:id="@+id/m2_w1_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textSize="10.5sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+                    android:textSize="10.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+                    android:fontFeatureSettings="tnum" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             </LinearLayout>
             <FrameLayout android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
             <Chronometer android:id="@+id/m2_timer" android:layout_width="match_parent" android:layout_height="wrap_content"

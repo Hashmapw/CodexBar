@@ -1,22 +1,25 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/widget_bg"
-    android:paddingHorizontal="9dp" android:paddingTop="7.5dp" android:paddingBottom="7.5dp">
+    android:paddingHorizontal="10dp" android:paddingTop="8.5dp" android:paddingBottom="8.5dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-        <ImageView android:src="@drawable/ic_quota" android:layout_width="15dp" android:layout_height="15dp"
+        <ImageView android:src="@drawable/ic_quota" android:layout_width="16dp" android:layout_height="16dp"
             android:importantForAccessibility="no"/>
-        <TextView android:text="AI 配额" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:layout_marginStart="4dp"
-            android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+        <TextView android:text="AI 配额" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="4.5dp"
+            android:textSize="11.5sp" android:fontFamily="sans-serif-medium" android:textStyle="bold"
+            android:textColor="@color/w_ink" android:includeFontPadding="false"/>
+        <ImageView android:src="@drawable/widget_dot_ok" android:layout_width="5.5dp" android:layout_height="5.5dp"
+            android:layout_marginStart="4.5dp" android:importantForAccessibility="no"/>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="4dp" android:orientation="vertical" android:gravity="center_vertical"
-        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        android:layout_marginTop="5dp" android:orientation="vertical" android:gravity="center_vertical"
+        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="7.5dp" android:paddingVertical="3dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-            <ImageView android:src="@drawable/brand_codex" android:background="@drawable/widget_mark_bg" android:padding="1dp"
-                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <ImageView android:src="@drawable/brand_codex" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
+                android:layout_width="14dp" android:layout_height="14dp" android:importantForAccessibility="no"/>
             <TextView android:text="Codex · 5h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
+                android:layout_marginStart="4dp" android:maxLines="1" android:textSize="10sp" android:fontFamily="sans-serif-medium"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             <TextView android:text="↻2:14:00" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
@@ -24,35 +27,35 @@
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
         </LinearLayout>
-        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp"
-            android:layout_marginTop="2dp" android:max="1000" android:progress="840" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3.5dp"
+            android:layout_marginTop="2.5dp" android:max="1000" android:progress="840" android:progressDrawable="@drawable/widget_prog_ok"/>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="3dp" android:orientation="vertical" android:gravity="center_vertical"
-        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        android:layout_marginTop="3.5dp" android:orientation="vertical" android:gravity="center_vertical"
+        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="7.5dp" android:paddingVertical="3dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-            <ImageView android:src="@drawable/brand_claude" android:background="@drawable/widget_mark_bg" android:padding="1dp"
-                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <ImageView android:src="@drawable/brand_claude" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
+                android:layout_width="14dp" android:layout_height="14dp" android:importantForAccessibility="no"/>
             <TextView android:text="Claude · 会话" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
+                android:layout_marginStart="4dp" android:maxLines="1" android:textSize="10sp" android:fontFamily="sans-serif-medium"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             <TextView android:text="↻1:42:00" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
-            <TextView android:text="46%" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:text="62%" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
         </LinearLayout>
-        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp"
-            android:layout_marginTop="2dp" android:max="1000" android:progress="620" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3.5dp"
+            android:layout_marginTop="2.5dp" android:max="1000" android:progress="620" android:progressDrawable="@drawable/widget_prog_ok"/>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="3dp" android:orientation="vertical" android:gravity="center_vertical"
-        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        android:layout_marginTop="3.5dp" android:orientation="vertical" android:gravity="center_vertical"
+        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="7.5dp" android:paddingVertical="3dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-            <ImageView android:src="@drawable/brand_antigravity" android:background="@drawable/widget_mark_bg" android:padding="1dp"
-                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <ImageView android:src="@drawable/brand_antigravity" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
+                android:layout_width="14dp" android:layout_height="14dp" android:importantForAccessibility="no"/>
             <TextView android:text="Gemini · 5h" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
+                android:layout_marginStart="4dp" android:maxLines="1" android:textSize="10sp" android:fontFamily="sans-serif-medium"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             <TextView android:text="↻3:10:00" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
@@ -60,25 +63,25 @@
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
         </LinearLayout>
-        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp"
-            android:layout_marginTop="2dp" android:max="1000" android:progress="760" android:progressDrawable="@drawable/widget_prog_ok"/>
+        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3.5dp"
+            android:layout_marginTop="2.5dp" android:max="1000" android:progress="760" android:progressDrawable="@drawable/widget_prog_ok"/>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="3dp" android:orientation="vertical" android:gravity="center_vertical"
-        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="6.5dp" android:paddingVertical="2.5dp">
+        android:layout_marginTop="3.5dp" android:orientation="vertical" android:gravity="center_vertical"
+        android:background="@drawable/widget_cell_auto" android:paddingHorizontal="7.5dp" android:paddingVertical="3dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-            <ImageView android:src="@drawable/brand_cursor" android:background="@drawable/widget_mark_bg" android:padding="1dp"
-                android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no"/>
+            <ImageView android:src="@drawable/brand_cursor" android:background="@drawable/widget_mark_bg" android:padding="1.5dp"
+                android:layout_width="14dp" android:layout_height="14dp" android:importantForAccessibility="no"/>
             <TextView android:text="Cursor · 周" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:layout_marginStart="3.5dp" android:maxLines="1" android:textSize="10sp" android:textStyle="bold"
+                android:layout_marginStart="4dp" android:maxLines="1" android:textSize="10sp" android:fontFamily="sans-serif-medium"
                 android:textColor="@color/w_ink" android:includeFontPadding="false"/>
             <TextView android:text="↻5天1h" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="8.5sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:text="18%" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4.5dp" android:textSize="11sp" android:textStyle="bold"
-                android:textColor="#E07B00" android:includeFontPadding="false"/>
+                android:textColor="#D97706" android:includeFontPadding="false"/>
         </LinearLayout>
-        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp"
-            android:layout_marginTop="2dp" android:max="1000" android:progress="180" android:progressDrawable="@drawable/widget_prog_warn"/>
+        <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3.5dp"
+            android:layout_marginTop="2.5dp" android:max="1000" android:progress="180" android:progressDrawable="@drawable/widget_prog_warn"/>
     </LinearLayout>
 </LinearLayout>

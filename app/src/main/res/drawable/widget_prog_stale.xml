@@ -1,0 +1,13 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape><solid android:color="#1E68758E"/><corners android:radius="999dp"/></shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <scale android:scaleWidth="100%">
+            <shape>
+                <solid android:color="#668D98AF"/>
+                <corners android:radius="999dp"/>
+            </shape>
+        </scale>
+    </item>
+</layer-list>

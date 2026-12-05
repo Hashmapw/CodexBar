@@ -5,6 +5,9 @@ import android.content.res.Configuration;
 import android.os.Build;
 import java.util.Locale;
 
+/**
+ * OPPO ColorOS Aquamorphic (水生设计) visual tokens for App and desktop widgets.
+ */
 final class QuotaStyle {
     static final int THEME_AUTO = 0;
     static final int THEME_LIGHT = 1;
@@ -13,46 +16,54 @@ final class QuotaStyle {
 
     static final class AppPalette {
         final boolean dark;
-        final int bg, surface, surfaceAlt, line, ink, muted, accent, accentSoft, ripple;
+        final int bg, surface, surfaceAlt, elevatedTab, line, cardStroke;
+        final int ink, subInk, muted;
+        final int accent, accentSoft, ripple;
         final int ok, okSoft, warn, warnSoft, crit, critSoft;
         final int[] heroGradient;
 
         AppPalette(boolean dark) {
             this.dark = dark;
             if (dark) {
-                bg = 0xff101218;
-                surface = 0xff1A1E28;
-                surfaceAlt = 0xff242937;
-                line = 0xff2C3242;
-                ink = 0xffF4F6FC;
-                muted = 0xff949DB2;
-                accent = 0xff818CF8;
-                accentSoft = 0xff232742;
-                ripple = 0x2893A0FF;
-                ok = 0xff2DD4BF;
-                okSoft = 0xff143332;
-                warn = 0xffFBBF24;
-                warnSoft = 0xff362A14;
-                crit = 0xffFB7185;
-                critSoft = 0xff3A1922;
-                heroGradient = new int[]{0xff1E1C36, 0xff2B264C, 0xff1D3244};
+                bg = 0xff0C0E14;
+                surface = 0xff171B24;
+                surfaceAlt = 0xff212735;
+                elevatedTab = 0xff2E3648;
+                line = 0x16FFFFFF;
+                cardStroke = 0x15FFFFFF;
+                ink = 0xffF3F6FC;
+                subInk = 0xffBDC6D9;
+                muted = 0xff848FA6;
+                accent = 0xff4D94FF;
+                accentSoft = 0xff192B48;
+                ripple = 0x2466A3FF;
+                ok = 0xff2EE59D;
+                okSoft = 0xff123229;
+                warn = 0xffFFB020;
+                warnSoft = 0xff362812;
+                crit = 0xffFF5C77;
+                critSoft = 0xff3A1822;
+                heroGradient = new int[]{0xff0F1D30, 0xff15304D, 0xff114352};
             } else {
-                bg = 0xffF4F6FB;
+                bg = 0xffF4F7FB;
                 surface = 0xffFFFFFF;
-                surfaceAlt = 0xffEAEFF8;
-                line = 0xffE2E7F2;
-                ink = 0xff171A24;
-                muted = 0xff626A7D;
-                accent = 0xff4F46E5;
-                accentSoft = 0xffECEBFF;
-                ripple = 0x204F46E5;
-                ok = 0xff0D9488;
-                okSoft = 0xffE6F7F4;
-                warn = 0xffD97706;
-                warnSoft = 0xffFEF3C7;
-                crit = 0xffE11D48;
-                critSoft = 0xffFFE4E8;
-                heroGradient = new int[]{0xff201E38, 0xff312952, 0xff233A4F};
+                surfaceAlt = 0xffEDF2F9;
+                elevatedTab = 0xffFFFFFF;
+                line = 0x120F172A;
+                cardStroke = 0x0A0F172A;
+                ink = 0xff121826;
+                subInk = 0xff3E485B;
+                muted = 0xff6E788C;
+                accent = 0xff0066FF;
+                accentSoft = 0xffE8F1FF;
+                ripple = 0x1A0066FF;
+                ok = 0xff00B578;
+                okSoft = 0xffE5F8F0;
+                warn = 0xffEA8000;
+                warnSoft = 0xffFFF3E0;
+                crit = 0xffF03852;
+                critSoft = 0xffFFE9EC;
+                heroGradient = new int[]{0xff0E2238, 0xff133858, 0xff0F4C5C};
             }
         }
     }
@@ -61,7 +72,7 @@ final class QuotaStyle {
         final int mode;
         final boolean dark;
         final int bgRes, cellRes, pillRes;
-        final int ink, muted, value, warnValue, critValue, iconTint;
+        final int ink, muted, value, okValue, warnValue, critValue, iconTint;
 
         WidgetPalette(int mode, boolean systemDark) {
             this.mode = mode;
@@ -70,34 +81,37 @@ final class QuotaStyle {
                 bgRes = R.drawable.widget_bg_aurora;
                 cellRes = R.drawable.widget_cell_aurora;
                 pillRes = R.drawable.widget_pill_aurora;
-                ink = 0xffFBF8FF;
-                muted = 0xffD4CAE8;
-                value = 0xffF5EDFF;
+                ink = 0xffF8FAFF;
+                muted = 0xffBCCCE4;
+                value = 0xffF4F9FF;
+                okValue = 0xff5EEAD4;
                 warnValue = 0xffFCD34D;
                 critValue = 0xffFDA4AF;
-                iconTint = 0xffE5D8FA;
+                iconTint = 0xffD8E6FA;
             } else if (mode == THEME_DARK || (mode == THEME_AUTO && systemDark)) {
                 dark = true;
                 bgRes = mode == THEME_AUTO ? R.drawable.widget_bg : R.drawable.widget_bg_dark;
                 cellRes = mode == THEME_AUTO ? R.drawable.widget_cell_auto : R.drawable.widget_cell_dark;
                 pillRes = mode == THEME_AUTO ? R.drawable.widget_pill_auto : R.drawable.widget_pill_dark;
-                ink = 0xffF4F6FC;
-                muted = 0xff97A0B5;
+                ink = 0xffF3F6FC;
+                muted = 0xff8D98AF;
                 value = 0xffF8FAFF;
-                warnValue = 0xffFBBF24;
-                critValue = 0xffFB7185;
-                iconTint = 0xffD0D7E6;
+                okValue = 0xff2EE59D;
+                warnValue = 0xffFFB020;
+                critValue = 0xffFF5C77;
+                iconTint = 0xffCED6E6;
             } else {
                 dark = false;
                 bgRes = mode == THEME_AUTO ? R.drawable.widget_bg : R.drawable.widget_bg_light;
                 cellRes = mode == THEME_AUTO ? R.drawable.widget_cell_auto : R.drawable.widget_cell_light;
                 pillRes = mode == THEME_AUTO ? R.drawable.widget_pill_auto : R.drawable.widget_pill_light;
-                ink = 0xff171A24;
-                muted = 0xff636B7E;
-                value = 0xff171A24;
-                warnValue = 0xffC26A04;
-                critValue = 0xffDC2626;
-                iconTint = 0xff3D4558;
+                ink = 0xff121826;
+                muted = 0xff687387;
+                value = 0xff121826;
+                okValue = 0xff00A870;
+                warnValue = 0xffD97706;
+                critValue = 0xffE11D48;
+                iconTint = 0xff384357;
             }
         }
     }
@@ -119,7 +133,7 @@ final class QuotaStyle {
         switch (mode) {
             case THEME_LIGHT: return "水生浅色";
             case THEME_DARK: return "曜石深色";
-            case THEME_AURORA: return "极光暗紫";
+            case THEME_AURORA: return "深海凝光";
             default: return "跟随系统";
         }
     }
@@ -153,17 +167,17 @@ final class QuotaStyle {
     }
 
     static int ink(String id, boolean dark) {
-        if (id == null) return dark ? 0xff818CF8 : 0xff4F46E5;
+        if (id == null) return dark ? 0xff4D94FF : 0xff0066FF;
         switch (id.toLowerCase(Locale.ROOT)) {
-            case "codex": return dark ? 0xff2DD4BF : 0xff0F8A77;
-            case "claude": return dark ? 0xffF59E6C : 0xffC4653E;
-            case "antigravity": return dark ? 0xff7DA2FF : 0xff4C66B8;
+            case "codex": return dark ? 0xff2EE59D : 0xff00A870;
+            case "claude": return dark ? 0xffF59E6C : 0xffD46A3E;
+            case "antigravity": return dark ? 0xff6AA6FF : 0xff2563EB;
             case "cursor": return dark ? 0xff94A3B8 : 0xff334155;
-            case "gemini": return dark ? 0xff818CF8 : 0xff4F46E5;
+            case "gemini": return dark ? 0xff7C9BFF : 0xff3B66F5;
             case "copilot": return dark ? 0xff38BDF8 : 0xff0284C7;
-            case "kimi": return dark ? 0xff60A5FA : 0xff2563EB;
+            case "kimi": return dark ? 0xff60A5FA : 0xff1D4ED8;
             case "zai": return dark ? 0xffA78BFA : 0xff6D28D9;
-            default: return dark ? 0xff818CF8 : 0xff4F46E5;
+            default: return dark ? 0xff4D94FF : 0xff0066FF;
         }
     }
 

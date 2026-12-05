@@ -1,10 +1,13 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
-        <shape><solid android:color="#267C869E"/><corners android:radius="4dp"/></shape>
+        <shape><solid android:color="#2268758E"/><corners android:radius="999dp"/></shape>
     </item>
     <item android:id="@android:id/progress">
         <scale android:scaleWidth="100%">
-            <shape><solid android:color="#12B080"/><corners android:radius="4dp"/></shape>
+            <shape>
+                <gradient android:angle="0" android:startColor="#00B578" android:endColor="#2EE59D"/>
+                <corners android:radius="999dp"/>
+            </shape>
         </scale>
     </item>
 </layer-list>

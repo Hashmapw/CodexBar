@@ -1,4 +1,5 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#28FFFFFF"/>
+    <solid android:color="#22FFFFFF"/>
+    <stroke android:width="0.6dp" android:color="#18FFFFFF"/>
     <corners android:radius="@dimen/widget_inner_radius"/>
 </shape>
