@@ -124,7 +124,9 @@ public class QuotaWidget extends AppWidgetProvider {
         views.setViewVisibility(timerId, liveTimer ? View.VISIBLE : View.GONE);
         String detail = "";
         if (row != null && !liveTimer) {
-            detail = rem >= DAY_MS ? "↻ " + Dashboard.resetCountdown(row, now) : Dashboard.resetLabel(row, now);
+            // Cells are narrow: a passed reset gets the same short word as the app's list, a missing one nothing.
+            if (rem >= DAY_MS) detail = "↻ " + Dashboard.resetCountdown(row, now);
+            else if (row.reset > 0) detail = "待刷新";
         }
         views.setViewVisibility(detailId, !liveTimer && !detail.isEmpty() ? View.VISIBLE : View.GONE);
         views.setTextViewText(detailId, detail);
@@ -135,6 +137,10 @@ public class QuotaWidget extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Launchers re-apply an update onto the existing views when the layout is unchanged, so a colour set in one state
+     * (stale, low) survives into the next unless every state sets its own. Auto theme keeps the day/night resource.
+     */
     static void themedColor(RemoteViews views, int viewId, int colorRes, int resolved, QuotaStyle.WidgetPalette pal) {
         if (pal.mode == QuotaStyle.THEME_AUTO && Build.VERSION.SDK_INT >= 31) {
             views.setColorStateList(viewId, "setTextColor", colorRes);
@@ -178,29 +184,43 @@ public class QuotaWidget extends AppWidgetProvider {
 
     private static void bindHeaderDot(RemoteViews views, QuotaStore store, Dashboard data,
             List<Dashboard.Provider> providers) {
-        if (store.endpoint().isEmpty() || data.generatedAt <= 0) {
+        int health = store.health(data);
+        // Errors (revoked pairing, unreachable server) show even before the first snapshot arrives.
+        if (store.endpoint().isEmpty() || (data.generatedAt <= 0 && health != QuotaStore.FAIL)) {
             views.setViewVisibility(R.id.status_dot, View.GONE);
             return;
         }
         views.setViewVisibility(R.id.status_dot, View.VISIBLE);
-        int health = store.health(data);
         int freshness = data.freshness(providers, data.serverNow());
-        int res = health == QuotaStore.FAIL ? R.drawable.widget_dot_crit
-                : ((health == QuotaStore.WARN || freshness != Dashboard.FRESH)
-                        ? R.drawable.widget_dot_warn : R.drawable.widget_dot_ok);
+        int res;
+        String description;
+        if (health == QuotaStore.FAIL) {
+            res = R.drawable.widget_dot_crit;
+            description = store.unpaired() ? "配对已失效" : "同步失败";
+        } else if (health == QuotaStore.WARN || freshness != Dashboard.FRESH) {
+            res = R.drawable.widget_dot_warn;
+            if (freshness == Dashboard.MAC_OFFLINE) description = "Mac 已离线，数据已过时";
+            else if (!store.lastError().isEmpty() || freshness == Dashboard.NOT_SYNCED) description = "数据已过时";
+            else description = "部分数据已过时";
+        } else {
+            res = R.drawable.widget_dot_ok;
+            description = "已同步";
+        }
         views.setImageViewResource(R.id.status_dot, res);
+        // The 2x2 card has no status line; the dot is its only offline cue, so screen readers must get it too.
+        views.setContentDescription(R.id.status_dot, description);
     }
 
     private static String calmStatusText(QuotaStore store, Dashboard data, List<Dashboard.Provider> providers) {
-        if (store.endpoint().isEmpty()) return "待连接";
+        if (store.endpoint().isEmpty()) return "未连接";
         if (store.unpaired()) return "配对失效";
-        if (data.generatedAt <= 0) return store.lastError().isEmpty() ? "等待数据" : "连接受限";
+        if (data.generatedAt <= 0) return store.lastError().isEmpty() ? "等待数据" : "同步失败";
         String stamp = Dashboard.when(data.generatedAt);
-        if (!store.lastError().isEmpty()) return "缓存 · " + stamp;
+        if (!store.lastError().isEmpty()) return "过时 · " + stamp;
         switch (data.freshness(providers, data.serverNow())) {
             case Dashboard.MAC_OFFLINE: return "离线 · " + stamp;
-            case Dashboard.NOT_SYNCED: return "缓存 · " + stamp;
-            case Dashboard.PARTIAL: return "部分缓存 · " + stamp;
+            case Dashboard.NOT_SYNCED: return "过时 · " + stamp;
+            case Dashboard.PARTIAL: return "部分过时 · " + stamp;
             default: return stamp;
         }
     }
@@ -307,7 +327,7 @@ public class QuotaWidget extends AppWidgetProvider {
             views.setViewVisibility(R.id.pager_box, View.GONE);
             for (int[] slot : COMPACT_IDS) views.setViewVisibility(slot[0], View.GONE);
             if (explicit) views.setTextColor(R.id.empty, pal.muted);
-            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "轻点连接 Mac" : "暂无可见服务");
+            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "轻点连接 Mac" : "暂无可显示的服务");
             return views;
         }
         views.setViewVisibility(R.id.empty, View.GONE);
@@ -466,7 +486,7 @@ public class QuotaWidget extends AppWidgetProvider {
             views.setViewVisibility(R.id.cards_row, View.GONE);
             views.setViewVisibility(R.id.pager_box, View.GONE);
             if (explicit) views.setTextColor(R.id.empty, pal.muted);
-            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "轻点连接 Mac 同步配额" : "暂无可见配额 · 轻点查看");
+            views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "轻点连接 Mac" : "暂无可显示的服务");
             return views;
         }
         views.setViewVisibility(R.id.empty, View.GONE);
@@ -571,10 +591,10 @@ public class QuotaWidget extends AppWidgetProvider {
         views.setViewVisibility(R.id.windows, visible > 0 && !playing ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.pages, visible > 0 && playing ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.empty, visible == 0 ? View.VISIBLE : View.GONE);
-        views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "轻点连接 Mac 同步配额" : "暂无可见配额 · 轻点查看");
+        views.setTextViewText(R.id.empty, store.endpoint().isEmpty() ? "轻点连接 Mac" : "暂无可显示的服务");
         bindStatus(views, store, data, providers, pal);
         views.setImageViewResource(R.id.rotate, playing ? R.drawable.ic_pause : R.drawable.ic_play);
-        views.setContentDescription(R.id.rotate, playing ? "暂停轮播并返回滑动列表" : "自动轮播供应商");
+        views.setContentDescription(R.id.rotate, playing ? "停止轮播" : "自动轮播");
         views.setOnClickPendingIntent(R.id.open, open);
         views.setOnClickPendingIntent(R.id.empty, open);
         views.setOnClickPendingIntent(R.id.rotate, broadcast(ctx, ROTATE, id, 5));

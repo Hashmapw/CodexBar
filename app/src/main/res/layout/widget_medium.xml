@@ -15,7 +15,7 @@
             <ImageView android:id="@+id/status_dot" android:src="@drawable/widget_dot_ok"
                 android:layout_width="5.5dp" android:layout_height="5.5dp" android:layout_marginStart="7dp"
                 android:importantForAccessibility="no"/>
-            <TextView android:id="@+id/status" android:text="待连接" android:layout_width="0dp" android:layout_weight="1"
+            <TextView android:id="@+id/status" android:text="未连接" android:layout_width="0dp" android:layout_weight="1"
                 android:layout_height="wrap_content" android:layout_marginStart="4.5dp" android:maxLines="1" android:ellipsize="end"
                 android:textSize="10.5sp" android:fontFeatureSettings="tnum" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
         </LinearLayout>
@@ -35,7 +35,7 @@
     </LinearLayout>
 
     <TextView android:id="@+id/empty" android:visibility="gone" android:gravity="center"
-        android:text="轻点连接 Mac 同步配额" android:textSize="12.5sp" android:textColor="@color/w_muted"
+        android:text="轻点连接 Mac" android:textSize="12.5sp" android:textColor="@color/w_muted"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
 
     <LinearLayout android:id="@+id/cards_row" android:layout_width="match_parent" android:layout_height="0dp"

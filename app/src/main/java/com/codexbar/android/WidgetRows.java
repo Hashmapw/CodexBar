@@ -128,7 +128,7 @@ public final class WidgetRows extends RemoteViewsService {
             line.setViewVisibility(ids[0], View.VISIBLE);
             line.setInt(ids[0], "setBackgroundResource", pal.cellRes);
             QuotaWidget.themedColor(line, ids[1], R.color.w_muted, pal.muted, pal);
-            line.setTextViewText(ids[1], QuotaStyle.label(item.label));
+            line.setTextViewText(ids[1], QuotaStyle.shortLabel(item.label));
             boolean stale = data.isStale(provider, serverNow);
             line.setTextViewText(ids[2], QuotaWidget.valueText(item.value, stale));
             line.setViewVisibility(ids[2], item.value.isEmpty() ? View.GONE : View.VISIBLE);

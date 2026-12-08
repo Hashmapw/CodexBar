@@ -7,7 +7,7 @@
         android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:layout_marginHorizontal="2.5dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <TextView android:id="@+id/c0_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+                android:maxLines="2" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:id="@+id/c0_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4dp" android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
@@ -37,7 +37,7 @@
         android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:layout_marginHorizontal="2.5dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <TextView android:id="@+id/c1_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+                android:maxLines="2" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:id="@+id/c1_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4dp" android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
@@ -67,7 +67,7 @@
         android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:layout_marginHorizontal="2.5dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <TextView android:id="@+id/c2_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+                android:maxLines="2" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:id="@+id/c2_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4dp" android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>
@@ -97,7 +97,7 @@
         android:paddingHorizontal="8dp" android:paddingVertical="6dp" android:layout_marginHorizontal="2.5dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
             <TextView android:id="@+id/c3_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:maxLines="1" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
+                android:maxLines="2" android:ellipsize="end" android:textSize="10sp" android:textColor="@color/w_muted" android:includeFontPadding="false"/>
             <TextView android:id="@+id/c3_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="4dp" android:textSize="13sp" android:textStyle="bold" android:fontFeatureSettings="tnum"
                 android:textColor="@color/w_value" android:includeFontPadding="false"/>

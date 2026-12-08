@@ -287,7 +287,7 @@ public final class DashboardActivity extends Activity {
         }
         top.addView(refresh, dp(38), dp(38));
         space(top, 7);
-        top.addView(circleActionButton(R.drawable.ic_settings, "连接与同步状态", pal, this::statusAndConnectionSheet),
+        top.addView(circleActionButton(R.drawable.ic_settings, "连接与同步", pal, this::statusAndConnectionSheet),
                 dp(38), dp(38));
         content.addView(top);
         space(content, 16);
@@ -356,12 +356,12 @@ public final class DashboardActivity extends Activity {
             textColor = pal.crit;
             pillBg = pal.critSoft;
         } else if (!err.isEmpty() && data.generatedAt <= 0) {
-            labelText = "连接异常";
+            labelText = "同步失败";
             dotColor = pal.crit;
             textColor = pal.crit;
             pillBg = pal.critSoft;
         } else if (!err.isEmpty()) {
-            labelText = "未连接";
+            labelText = "同步失败";
             dotColor = pal.warn;
             textColor = pal.warn;
             pillBg = pal.warnSoft;
@@ -371,12 +371,12 @@ public final class DashboardActivity extends Activity {
             textColor = pal.warn;
             pillBg = pal.warnSoft;
         } else if (freshness == Dashboard.NOT_SYNCED) {
-            labelText = "待同步";
+            labelText = "同步延迟";
             dotColor = pal.warn;
             textColor = pal.warn;
             pillBg = pal.warnSoft;
         } else if (freshness == Dashboard.PARTIAL) {
-            labelText = "部分缓存";
+            labelText = "部分过时";
             dotColor = pal.warn;
             textColor = pal.warn;
             pillBg = pal.warnSoft;
@@ -432,7 +432,7 @@ public final class DashboardActivity extends Activity {
             if (manualTrigger || !key.equals(lastAutoNoticeKey)) {
                 lastAutoNoticeKey = key;
                 ColorOSUi.showStatusCapsule(this, ColorOSUi.TONE_CRIT, R.drawable.ic_warning,
-                        "手机配对已失效", "当前展示上次缓存，重新配对后恢复同步",
+                        "配对已失效", "重新配对后恢复同步",
                         "重新配对", this::startRepair);
             }
             return;
@@ -442,7 +442,7 @@ public final class DashboardActivity extends Activity {
             String key = "err:" + err;
             if (manualTrigger || !key.equals(lastAutoNoticeKey)) {
                 lastAutoNoticeKey = key;
-                String sub = data.generatedAt > 0 ? "当前保留 " + Dashboard.when(data.generatedAt) + " 缓存数据" : null;
+                String sub = data.generatedAt > 0 ? "数据截至 " + Dashboard.when(data.generatedAt) : null;
                 ColorOSUi.showStatusCapsule(this, ColorOSUi.TONE_WARN, R.drawable.ic_warning,
                         err, sub, "详情", this::statusAndConnectionSheet);
             }
@@ -454,7 +454,7 @@ public final class DashboardActivity extends Activity {
             if (manualTrigger || !key.equals(lastAutoNoticeKey)) {
                 lastAutoNoticeKey = key;
                 ColorOSUi.showStatusCapsule(this, ColorOSUi.TONE_WARN, R.drawable.ic_clock,
-                        "Mac 当前离线", "展示 " + Dashboard.when(data.generatedAt) + " 缓存（带删除线）",
+                        "Mac 已离线", "数据截至 " + Dashboard.when(data.generatedAt),
                         "详情", this::statusAndConnectionSheet);
             }
             return;
@@ -465,8 +465,8 @@ public final class DashboardActivity extends Activity {
             if (manualTrigger || !key.equals(lastAutoNoticeKey)) {
                 lastAutoNoticeKey = key;
                 ColorOSUi.showStatusCapsule(this, ColorOSUi.TONE_WARN, R.drawable.ic_clock,
-                        "配额暂未同步", "数据截至 " + Dashboard.when(data.generatedAt),
-                        "查看", this::statusAndConnectionSheet);
+                        "后台同步延迟", "数据截至 " + Dashboard.when(data.generatedAt),
+                        "详情", this::statusAndConnectionSheet);
             }
             return;
         }
@@ -479,7 +479,7 @@ public final class DashboardActivity extends Activity {
             if (manualTrigger || !key.equals(lastAutoNoticeKey)) {
                 lastAutoNoticeKey = key;
                 ColorOSUi.showStatusCapsule(this, ColorOSUi.TONE_WARN, R.drawable.ic_info,
-                        joined + " 暂未刷新", "其余服务已同步最新配额",
+                        joined + " 暂未更新", "其余服务已同步",
                         "详情", this::statusAndConnectionSheet);
             }
             return;
@@ -489,7 +489,7 @@ public final class DashboardActivity extends Activity {
         if (manualTrigger) {
             ColorOSUi.toastOk(this, data.generatedAt > 0
                     ? "配额已同步 · " + Dashboard.when(data.generatedAt)
-                    : "已连接，等待 Mac 首份快照");
+                    : "已连接，等待 Mac 上传数据");
         }
     }
 
@@ -516,7 +516,7 @@ public final class DashboardActivity extends Activity {
         badgeWrap.addView(badge);
         if (stale) {
             space(badgeWrap, 6);
-            TextView old = text("缓存", 11f, 0xffFDE68A, ColorOSUi.FONT_MEDIUM);
+            TextView old = text("过时", 11f, 0xffFDE68A, ColorOSUi.FONT_MEDIUM);
             old.setPadding(dp(8), dp(3.5f), dp(8), dp(3.5f));
             old.setBackground(ColorOSUi.capsule(this, 0x2EFBBF24));
             badgeWrap.addView(old);
@@ -549,7 +549,8 @@ public final class DashboardActivity extends Activity {
         pct.setAutoSizeTextTypeUniformWithConfiguration(11, 18, 1, TypedValue.COMPLEX_UNIT_SP);
         strike(pct, stale);
         center.addView(pct);
-        TextView cap = text(stale ? "缓存" : "剩余", 10.5f, 0xB3ECF4FF, ColorOSUi.FONT_REGULAR);
+        // Staleness is already tagged beside the badge; the caption keeps saying what the number is.
+        TextView cap = text("剩余", 10.5f, 0xB3ECF4FF, ColorOSUi.FONT_REGULAR);
         cap.setGravity(Gravity.CENTER);
         center.addView(cap);
         gauge.addView(center, new FrameLayout.LayoutParams(-1, -1));
@@ -618,31 +619,24 @@ public final class DashboardActivity extends Activity {
         LinearLayout sheet = vertical(0);
         Dialog dialog = ColorOSUi.createBottomSheet(this, sheet, pal);
         space(sheet, 14);
-        sheet.addView(text("首页主视觉卡展示策略", 18.5f, pal.ink, ColorOSUi.FONT_BOLD));
+        sheet.addView(text("首页概览卡", 18.5f, pal.ink, ColorOSUi.FONT_BOLD));
         space(sheet, 4);
-        sheet.addView(text("选择首页顶部凝光大卡优先聚焦的配额指标", 13f, pal.muted, ColorOSUi.FONT_REGULAR));
+        sheet.addView(text("选择概览卡重点显示的配额", 13f, pal.muted, ColorOSUi.FONT_REGULAR));
         space(sheet, 14);
 
         LinearLayout group = vertical(0);
         group.setBackground(ColorOSUi.shape(this, pal.surfaceAlt, 18));
         int[] modes = {WidgetPolicy.HERO_WEEKLY, WidgetPolicy.HERO_SOONEST, WidgetPolicy.HERO_BINDING, WidgetPolicy.HERO_HIDDEN};
-        String[] titles = {"周限重置优先", "最快重置优先", "剩余最少优先", "隐藏顶部主视觉卡"};
-        String[] subs = {
-            "默认突出显示最早重置的每周配额窗口",
-            "聚焦任意周期中距离下次重置最近的服务",
-            "聚焦当前剩余百分比最低的最紧缺窗口",
-            "首页直接从服务配额列表开始展示（可在桌面卡片设置中恢复）"
-        };
         for (int i = 0; i < modes.length; i++) {
             final int m = modes[i];
-            final String labelName = titles[i];
+            final String labelName = WidgetPolicy.heroModeName(m);
             boolean selected = currentMode == m;
             LinearLayout item = line();
             item.setPadding(dp(15), dp(13), dp(15), dp(13));
             LinearLayout col = vertical(0);
             col.addView(text(labelName, 15f, selected ? pal.accent : pal.ink, ColorOSUi.FONT_MEDIUM));
             space(col, 2);
-            col.addView(text(subs[i], 12f, pal.muted, ColorOSUi.FONT_REGULAR));
+            col.addView(text(WidgetPolicy.heroModeHint(m), 12f, pal.muted, ColorOSUi.FONT_REGULAR));
             expand(item, col);
             if (selected) {
                 space(item, 8);
@@ -652,7 +646,7 @@ public final class DashboardActivity extends Activity {
                 policy.setHeroMode(m);
                 dialog.dismiss();
                 render();
-                ColorOSUi.toastOk(this, "已切换为：" + labelName);
+                ColorOSUi.toastOk(this, m == WidgetPolicy.HERO_HIDDEN ? "已隐藏概览卡" : "概览卡已改为「" + labelName + "」");
             });
             group.addView(item);
             if (i < modes.length - 1) group.addView(ColorOSUi.hairline(this, pal, 15));
@@ -684,7 +678,7 @@ public final class DashboardActivity extends Activity {
             TextView chip = filterCapsule(p.name, shown, pal, () -> {
                 Set<String> next = new HashSet<>(store.hidden());
                 if (shown && data.providers.size() - next.size() <= 1) {
-                    ColorOSUi.toastWarn(this, "请至少保留一项显示的服务");
+                    ColorOSUi.toastWarn(this, "至少保留一个服务");
                     return;
                 }
                 if (shown) next.add(p.id);
@@ -744,7 +738,7 @@ public final class DashboardActivity extends Activity {
     /**
      * Clean OPPO ColorOS Provider Card:
      * - Zero "正常" clutter badges and zero repeated multi-line stale warnings
-     * - Only concise anomaly pill ("余量告急" / "余量偏低" / "缓存") when relevant
+     * - Only concise anomaly pill ("余量告急" / "余量偏低" / "过时") when relevant
      * - Tap anywhere on the card to open a rich Provider Detail Sheet
      */
     private void providerCard(Dashboard data, Dashboard.Provider p, int visibleCount,
@@ -762,7 +756,7 @@ public final class DashboardActivity extends Activity {
 
         double lowest = p.lowestPercent();
         if (stale) {
-            head.addView(subtleTag("缓存", pal.warn, pal.warnSoft));
+            head.addView(subtleTag("过时", pal.warn, pal.warnSoft));
             space(head, 6);
         } else if (!Double.isNaN(lowest) && lowest < 25) {
             boolean crit = lowest < 10;
@@ -829,11 +823,11 @@ public final class DashboardActivity extends Activity {
         LinearLayout titleCol = vertical(0);
         titleCol.addView(text(p.name, 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
         long stamp = data.dataTime(p);
-        String sub = stamp > 0 ? "数据采样于 " + Dashboard.when(stamp) : "等待首次同步";
+        String sub = stamp > 0 ? "数据更新于 " + Dashboard.when(stamp) : "等待首次同步";
         titleCol.addView(text(sub, 12.5f, pal.muted, ColorOSUi.FONT_REGULAR));
         expand(head, titleCol);
         if (stale) {
-            head.addView(subtleTag("过时缓存", pal.warn, pal.warnSoft));
+            head.addView(subtleTag("过时", pal.warn, pal.warnSoft));
         }
         sheet.addView(head);
 
@@ -849,8 +843,8 @@ public final class DashboardActivity extends Activity {
             notice.addView(wi, wlp);
             space(notice, 9);
             String reason = data.offlineAtFetch
-                    ? "Mac 当前离线，以下数值为上次成功上报的数据（带删除线），Mac 联网后自动恢复。"
-                    : ((!p.note.isEmpty() ? p.note : "该服务暂未刷新") + "，当前保留上次成功读取的数据。");
+                    ? "Mac 已离线，以下是上次同步的数据，Mac 联网后会自动更新。"
+                    : ((!p.note.isEmpty() ? p.note : "数据暂未更新") + "，以下是上次同步的数据。");
             expand(notice, text(reason, 12.5f, pal.ink, ColorOSUi.FONT_REGULAR));
             sheet.addView(notice);
         }
@@ -896,19 +890,19 @@ public final class DashboardActivity extends Activity {
         sheet.addView(rowsCard);
 
         space(sheet, 16);
-        primaryCapsuleButton(sheet, "配置桌面卡片显示行为", pal, () -> {
+        primaryCapsuleButton(sheet, "桌面卡片设置", pal, () -> {
             dialog.dismiss();
             openWidgetSettings();
         });
         if (visibleCount > 1) {
             space(sheet, 9);
-            secondaryCapsuleButton(sheet, "在首页暂时隐藏 " + p.name, pal, () -> {
+            secondaryCapsuleButton(sheet, "在首页隐藏 " + p.name, pal, () -> {
                 Set<String> next = new HashSet<>(store.hidden());
                 next.add(p.id);
                 store.prefs.edit().putStringSet("hidden", next).apply();
                 QuotaWidget.render(this);
                 dialog.dismiss();
-                ColorOSUi.toastInfo(this, "已隐藏 " + p.name + "，可在筛选栏随时恢复");
+                ColorOSUi.toastInfo(this, "已隐藏 " + p.name + "，轻点上方标签可恢复");
             });
         }
         dialog.show();
@@ -924,11 +918,11 @@ public final class DashboardActivity extends Activity {
                 new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         card.addView(halo, new LinearLayout.LayoutParams(dp(48), dp(48)));
         space(card, 12);
-        card.addView(text(noSnapshotYet ? "正在等待首份配额快照" : "已隐藏全部服务", 16f, pal.ink, ColorOSUi.FONT_BOLD));
+        card.addView(text(noSnapshotYet ? "正在等待 Mac 上传数据" : "已隐藏全部服务", 16f, pal.ink, ColorOSUi.FONT_BOLD));
         space(card, 5);
         TextView desc = text(noSnapshotYet
-                ? "请确认 Mac 端上报服务正在运行，随后轻点右上角刷新"
-                : "轻点上方筛选胶囊即可恢复需要展示的服务", 13f, pal.muted, ColorOSUi.FONT_REGULAR);
+                ? "请确认 Mac 上的上报服务正在运行，然后轻点右上角刷新"
+                : "轻点上方的服务标签即可重新显示", 13f, pal.muted, ColorOSUi.FONT_REGULAR);
         desc.setGravity(Gravity.CENTER);
         card.addView(desc);
         content.addView(card);
@@ -996,11 +990,11 @@ public final class DashboardActivity extends Activity {
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
         hero.addView(icon(R.drawable.ic_quota, 0), dp(54), dp(54));
         space(hero, 12);
-        TextView hTitle = text(repairing ? "重新连接服务器" : "连接你的 Mac", 25f, pal.ink, ColorOSUi.FONT_BOLD);
+        TextView hTitle = text(repairing ? "重新配对" : "连接你的 Mac", 25f, pal.ink, ColorOSUi.FONT_BOLD);
         hTitle.setGravity(Gravity.CENTER);
         hero.addView(hTitle);
         space(hero, 5);
-        TextView hSub = text("输入中转地址与 8 位一次性配对码，即刻同步配额", 13.5f, pal.muted, ColorOSUi.FONT_REGULAR);
+        TextView hSub = text("输入服务器地址和配对码，即可同步配额", 13.5f, pal.muted, ColorOSUi.FONT_REGULAR);
         hSub.setGravity(Gravity.CENTER);
         hero.addView(hSub);
         content.addView(hero);
@@ -1010,7 +1004,7 @@ public final class DashboardActivity extends Activity {
         card.setPadding(dp(18), dp(18), dp(18), dp(20));
         ColorOSUi.styleCard(card, pal, 24, 3.5f);
 
-        stepLabel("1", "中转服务器地址", pal, card);
+        stepLabel("1", "服务器地址", pal, card);
         space(card, 8);
         String saved = store.pairOrigin();
         if (saved.isEmpty() && !store.endpoint().isEmpty()) {
@@ -1022,7 +1016,7 @@ public final class DashboardActivity extends Activity {
         card.addView(pairAddress, -1, -2);
 
         space(card, 18);
-        stepLabel("2", "在服务器终端获取配对码", pal, card);
+        stepLabel("2", "在服务器上运行以下命令", pal, card);
         space(card, 8);
         LinearLayout cmdBox = line();
         cmdBox.setPadding(dp(15), dp(9), dp(9), dp(9));
@@ -1040,7 +1034,7 @@ public final class DashboardActivity extends Activity {
             ClipboardManager cm = getSystemService(ClipboardManager.class);
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newPlainText("CodexBar", PAIR_COMMAND));
-                ColorOSUi.toastOk(this, "已复制终端命令");
+                ColorOSUi.toastOk(this, "已复制命令");
             }
         });
         cmdBox.addView(copyBtn);
@@ -1108,21 +1102,21 @@ public final class DashboardActivity extends Activity {
         LinearLayout sheet = vertical(0);
         Dialog dialog = ColorOSUi.createBottomSheet(this, sheet, pal);
         space(sheet, 14);
-        sheet.addView(text("配对与安全说明", 19f, pal.ink, ColorOSUi.FONT_BOLD));
+        sheet.addView(text("配对说明", 19f, pal.ink, ColorOSUi.FONT_BOLD));
         space(sheet, 12);
 
         LinearLayout box = vertical(15);
         box.setBackground(ColorOSUi.shape(this, pal.surfaceAlt, 18));
-        box.addView(text("终端命令说明", 14f, pal.ink, ColorOSUi.FONT_MEDIUM));
+        box.addView(text("获取配对码", 14f, pal.ink, ColorOSUi.FONT_MEDIUM));
         space(box, 3);
-        box.addView(text("在中转服务器运行 codexbar pair（若已安装桌面版 CodexBar CLI 则运行 codexbar-mobile pair）。生成的 8 位配对码 10 分钟内有效，仅限单次使用。",
+        box.addView(text("在服务器上运行 codexbar pair（服务器已装 CodexBar CLI 时改用 codexbar-mobile pair）。配对码 10 分钟内有效，只能使用一次。",
                 12.5f, pal.muted, ColorOSUi.FONT_REGULAR));
         space(box, 12);
         box.addView(ColorOSUi.hairline(this, pal, 0));
         space(box, 12);
-        box.addView(text("密钥与权限隔离", 14f, pal.ink, ColorOSUi.FONT_MEDIUM));
+        box.addView(text("访问权限", 14f, pal.ink, ColorOSUi.FONT_MEDIUM));
         space(box, 3);
-        box.addView(text("配对完成后，手机仅持有独立的只读访问令牌（由 Android Keystore 硬件级加密存储）。可随时在服务器通过 codexbar devices 查看已连接手机，或通过 codexbar revoke 撤销权限。",
+        box.addView(text("每台手机使用独立的只读令牌，由 Android Keystore 加密保存。在服务器上运行 codexbar devices 可查看已配对的手机，运行 codexbar revoke 可撤销访问。",
                 12.5f, pal.muted, ColorOSUi.FONT_REGULAR));
         sheet.addView(box);
 
@@ -1149,7 +1143,7 @@ public final class DashboardActivity extends Activity {
         String address = pairAddress.getText().toString();
         String code = pairCode.getText().toString();
         pairing = true;
-        pairButton.setText("正在验证配对…");
+        pairButton.setText("正在配对…");
         pairButton.setAlpha(0.65f);
         pairError.setVisibility(View.GONE);
         InputMethodManager imm = getSystemService(InputMethodManager.class);
@@ -1217,7 +1211,7 @@ public final class DashboardActivity extends Activity {
         LinearLayout sheet = vertical(0);
         Dialog dialog = ColorOSUi.createBottomSheet(this, sheet, pal);
         space(sheet, 14);
-        sheet.addView(text("连接与同步状态", 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
+        sheet.addView(text("连接与同步", 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
         space(sheet, 12);
 
         // Diagnostic summary banner inside the modal (kept completely off the home screen)
@@ -1225,34 +1219,34 @@ public final class DashboardActivity extends Activity {
         String summaryTitle, summaryDetail;
         if (unpaired) {
             toneBg = pal.critSoft; toneFg = pal.crit; toneIcon = R.drawable.ic_warning;
-            summaryTitle = "配对令牌已失效";
-            summaryDetail = "服务器已撤销或重置此手机令牌，重新配对即可恢复自动同步。";
+            summaryTitle = "配对已失效";
+            summaryDetail = "重新配对后即可恢复同步。";
         } else if (!err.isEmpty()) {
             toneBg = pal.warnSoft; toneFg = pal.warn; toneIcon = R.drawable.ic_warning;
             summaryTitle = err;
             summaryDetail = data.generatedAt > 0
-                    ? "手机暂时无法拉取新快照，首页保留 " + Dashboard.when(data.generatedAt) + " 的数据。"
-                    : "请检查手机网络或服务器运行状态。";
+                    ? "数据截至 " + Dashboard.when(data.generatedAt) + "，恢复连接后会自动更新。"
+                    : "请检查手机网络和服务器状态。";
         } else if (freshness == Dashboard.MAC_OFFLINE) {
             toneBg = pal.warnSoft; toneFg = pal.warn; toneIcon = R.drawable.ic_clock;
             summaryTitle = "Mac 已离线";
-            summaryDetail = "当前展示 " + Dashboard.when(data.generatedAt) + " 的快照（数值带删除线），Mac 恢复上报后将自动刷新。";
+            summaryDetail = "数据截至 " + Dashboard.when(data.generatedAt) + "，Mac 联网后会自动更新。";
         } else if (freshness == Dashboard.NOT_SYNCED) {
             toneBg = pal.warnSoft; toneFg = pal.warn; toneIcon = R.drawable.ic_clock;
             summaryTitle = "后台同步延迟";
-            summaryDetail = "上次数据更新于 " + Dashboard.when(data.generatedAt) + "。可轻点下方立即同步，或开启后台保活。";
+            summaryDetail = "数据截至 " + Dashboard.when(data.generatedAt) + "。可以立即同步，或允许应用在后台运行。";
         } else if (freshness == Dashboard.PARTIAL) {
             List<String> staleNames = new ArrayList<>();
             for (Dashboard.Provider p : visible) if (data.isStale(p, serverNow)) staleNames.add(p.name);
             toneBg = pal.warnSoft; toneFg = pal.warn; toneIcon = R.drawable.ic_info;
-            summaryTitle = "部分服务读取受限";
-            summaryDetail = TextUtils.join("、", staleNames) + " 展示上次缓存（带删除线），其余服务已正常同步。";
+            summaryTitle = "部分服务暂未更新";
+            summaryDetail = TextUtils.join("、", staleNames) + " 显示的是上次同步的数据，其余服务已是最新。";
         } else {
             toneBg = pal.okSoft; toneFg = pal.ok; toneIcon = R.drawable.ic_check;
-            summaryTitle = data.generatedAt > 0 ? "同步状态正常" : "已连接服务器";
+            summaryTitle = data.generatedAt > 0 ? "同步正常" : "已连接服务器";
             summaryDetail = data.generatedAt > 0
-                    ? "全部可见服务数据均为最新（截至 " + Dashboard.when(data.generatedAt) + "）。"
-                    : "正在等待 Mac 上传第一份配额快照。";
+                    ? "所有服务均为最新，数据截至 " + Dashboard.when(data.generatedAt) + "。"
+                    : "正在等待 Mac 上传数据。";
         }
 
         LinearLayout stateCard = line();
@@ -1277,12 +1271,12 @@ public final class DashboardActivity extends Activity {
         String server;
         try { server = QuotaStore.origin(store.endpoint()); }
         catch (IllegalArgumentException e) { server = store.endpoint(); }
-        sheetKvRow(infoGroup, "中转地址", server.replaceFirst("^https://", ""), pal.ink, pal);
+        sheetKvRow(infoGroup, "服务器", server.replaceFirst("^https://", ""), pal.ink, pal);
         infoGroup.addView(ColorOSUi.hairline(this, pal, 15));
-        sheetKvRow(infoGroup, "当前设备", deviceName(), pal.ink, pal);
+        sheetKvRow(infoGroup, "本机", deviceName(), pal.ink, pal);
         if (data.generatedAt > 0) {
             infoGroup.addView(ColorOSUi.hairline(this, pal, 15));
-            sheetKvRow(infoGroup, "快照时间", Dashboard.when(data.generatedAt), pal.ink, pal);
+            sheetKvRow(infoGroup, "数据截至", Dashboard.when(data.generatedAt), pal.ink, pal);
         }
 
         PowerManager pm = getSystemService(PowerManager.class);
@@ -1293,8 +1287,8 @@ public final class DashboardActivity extends Activity {
             keepRow.setPadding(dp(15), dp(12.5f), dp(15), dp(12.5f));
             keepRow.addView(icon(R.drawable.ic_battery_bolt, ignoringBattery ? pal.ok : pal.warn), dp(16), dp(16));
             space(keepRow, 8);
-            expand(keepRow, text("息屏后台同步保活", 13.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
-            keepRow.addView(text(ignoringBattery ? "已优化" : "去设置", 12.5f,
+            expand(keepRow, text("后台同步", 13.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
+            keepRow.addView(text(ignoringBattery ? "已允许" : "去设置", 12.5f,
                     ignoringBattery ? pal.muted : pal.accent, ColorOSUi.FONT_MEDIUM));
             space(keepRow, 4);
             keepRow.addView(icon(R.drawable.ic_chevron_right, pal.muted), dp(14), dp(14));
@@ -1308,17 +1302,17 @@ public final class DashboardActivity extends Activity {
 
         space(sheet, 16);
         if (unpaired) {
-            primaryCapsuleButton(sheet, "立即重新配对", pal, () -> {
+            primaryCapsuleButton(sheet, "重新配对", pal, () -> {
                 dialog.dismiss();
                 startRepair();
             });
         } else {
-            primaryCapsuleButton(sheet, "立即同步配额", pal, () -> {
+            primaryCapsuleButton(sheet, "立即同步", pal, () -> {
                 dialog.dismiss();
                 sync(true);
             });
             space(sheet, 9);
-            secondaryCapsuleButton(sheet, "更换服务器 / 重新配对", pal, () -> {
+            secondaryCapsuleButton(sheet, "重新配对或更换服务器", pal, () -> {
                 dialog.dismiss();
                 startRepair();
             });
@@ -1339,32 +1333,32 @@ public final class DashboardActivity extends Activity {
         LinearLayout sheet = vertical(0);
         Dialog dialog = ColorOSUi.createBottomSheet(this, sheet, pal);
         space(sheet, 14);
-        sheet.addView(text("ColorOS 后台同步保活", 19f, pal.ink, ColorOSUi.FONT_BOLD));
+        sheet.addView(text("允许后台同步", 19f, pal.ink, ColorOSUi.FONT_BOLD));
         space(sheet, 8);
-        sheet.addView(text("桌面卡片默认每 15 分钟自动更新一次配额。若系统省电策略限制后台网络，息屏后卡片刷新可能延后。",
+        sheet.addView(text("桌面卡片每 15 分钟更新一次。如果系统省电策略限制了后台联网，息屏后卡片可能更新不及时。",
                 13.5f, pal.muted, ColorOSUi.FONT_REGULAR));
         space(sheet, 12);
         LinearLayout stepBox = vertical(14);
         stepBox.setBackground(ColorOSUi.shape(this, pal.surfaceAlt, 16));
-        stepBox.addView(text("推荐设置路径", 13.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
+        stepBox.addView(text("设置方法", 13.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
         space(stepBox, 4);
         stepBox.addView(text("应用详情 → 耗电管理 → 开启「允许完全后台行为」", 13f, pal.accent, ColorOSUi.FONT_MEDIUM));
         sheet.addView(stepBox);
         space(sheet, 18);
-        primaryCapsuleButton(sheet, "前往应用耗电管理", pal, () -> {
+        primaryCapsuleButton(sheet, "前往设置", pal, () -> {
             dialog.dismiss();
             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", getPackageName(), null)));
         });
         space(sheet, 9);
-        secondaryCapsuleButton(sheet, "稍后再说", pal, dialog::dismiss);
+        secondaryCapsuleButton(sheet, "稍后", pal, dialog::dismiss);
         dialog.show();
     }
 
     private void confirmDisconnect(QuotaStyle.AppPalette pal) {
         ColorOSUi.showConfirmSheet(this,
                 "断开这台手机？",
-                "将清除本机加密令牌与缓存配额，并同步向服务器撤销访问权限。之后可随时重新配对。",
+                "将删除本机保存的令牌和配额数据，并在服务器上撤销这台手机的访问权限。之后可随时重新配对。",
                 "断开连接", true, pal,
                 () -> new Thread(() -> {
                     store.disconnect();
@@ -1385,12 +1379,10 @@ public final class DashboardActivity extends Activity {
         LinearLayout sheet = vertical(0);
         Dialog dialog = ColorOSUi.createBottomSheet(this, sheet, pal);
         space(sheet, 14);
-        sheet.addView(text("桌面卡片中心", 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
-        space(sheet, 4);
-        sheet.addView(text("适配 ColorOS 水生圆角与卡片叠放，支持按尺寸定制窗口", 12.5f, pal.muted, ColorOSUi.FONT_REGULAR));
+        sheet.addView(text("桌面卡片", 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
 
         space(sheet, 14);
-        primaryCapsuleButton(sheet, "定制各尺寸布局与 Agent 窗口", pal, () -> {
+        primaryCapsuleButton(sheet, "自定义卡片内容", pal, () -> {
             dialog.dismiss();
             openWidgetSettings();
         });
@@ -1399,7 +1391,7 @@ public final class DashboardActivity extends Activity {
         space(sheet, 12);
         LinearLayout heroRow = line();
         heroRow.setPadding(dp(15), dp(12.5f), dp(14), dp(12.5f));
-        expand(heroRow, text("首页主视觉卡", 14.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
+        expand(heroRow, text("首页概览卡", 14.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
         heroRow.addView(text(WidgetPolicy.heroModeName(policy.heroMode()), 13f, pal.muted, ColorOSUi.FONT_REGULAR));
         space(heroRow, 4);
         heroRow.addView(icon(R.drawable.ic_chevron_right, pal.muted), dp(15), dp(15));
@@ -1410,14 +1402,14 @@ public final class DashboardActivity extends Activity {
         sheet.addView(heroRow);
 
         space(sheet, 16);
-        sheet.addView(text("默认卡片外观", 12.5f, pal.muted, ColorOSUi.FONT_MEDIUM));
+        sheet.addView(text("卡片外观", 12.5f, pal.muted, ColorOSUi.FONT_MEDIUM));
         space(sheet, 8);
         LinearLayout row1 = line(), row2 = line();
         int curTheme = QuotaWidget.defaultTheme(this);
-        addDefaultThemeBtn(row1, QuotaStyle.THEME_AUTO, "跟随系统", curTheme, pal, dialog, true);
-        addDefaultThemeBtn(row1, QuotaStyle.THEME_LIGHT, "水生浅色", curTheme, pal, dialog, false);
-        addDefaultThemeBtn(row2, QuotaStyle.THEME_DARK, "曜石深色", curTheme, pal, dialog, true);
-        addDefaultThemeBtn(row2, QuotaStyle.THEME_AURORA, "深海凝光", curTheme, pal, dialog, false);
+        addDefaultThemeBtn(row1, QuotaStyle.THEME_AUTO, curTheme, pal, dialog, true);
+        addDefaultThemeBtn(row1, QuotaStyle.THEME_LIGHT, curTheme, pal, dialog, false);
+        addDefaultThemeBtn(row2, QuotaStyle.THEME_DARK, curTheme, pal, dialog, true);
+        addDefaultThemeBtn(row2, QuotaStyle.THEME_AURORA, curTheme, pal, dialog, false);
         sheet.addView(row1);
         space(sheet, 7);
         sheet.addView(row2);
@@ -1425,17 +1417,17 @@ public final class DashboardActivity extends Activity {
         AppWidgetManager manager = getSystemService(AppWidgetManager.class);
         if (manager != null && manager.isRequestPinAppWidgetSupported()) {
             space(sheet, 16);
-            sheet.addView(text("快速添加到桌面", 12.5f, pal.muted, ColorOSUi.FONT_MEDIUM));
+            sheet.addView(text("添加到桌面", 12.5f, pal.muted, ColorOSUi.FONT_MEDIUM));
             space(sheet, 8);
             LinearLayout pinGroup = vertical(0);
             pinGroup.setBackground(ColorOSUi.shape(this, pal.surfaceAlt, 18));
-            addPinCardRow(pinGroup, "2×2 速览方卡", "同屏展示 4 款 Agent 最紧缺窗口 · 支持叠放",
+            addPinCardRow(pinGroup, WidgetPolicy.sizeTitle(QuotaWidget.KIND_COMPACT), "最多 4 个服务，各显示一项配额",
                     QuotaCompactWidget.class, manager, dialog, pal);
             pinGroup.addView(ColorOSUi.hairline(this, pal, 15));
-            addPinCardRow(pinGroup, "4×2 横向双栏卡", "并排对比主副窗口与倒计时 · 支持叠放",
+            addPinCardRow(pinGroup, WidgetPolicy.sizeTitle(QuotaWidget.KIND_MEDIUM), "并排显示服务，各显示两项配额",
                     QuotaMediumWidget.class, manager, dialog, pal);
             pinGroup.addView(ColorOSUi.hairline(this, pal, 15));
-            addPinCardRow(pinGroup, "4×3 全景配额卡", "多栏完整窗口列表 · 支持滑动与自动轮播",
+            addPinCardRow(pinGroup, WidgetPolicy.sizeTitle(QuotaWidget.KIND_FULL), "显示全部配额，可滑动或自动轮播",
                     QuotaWidget.class, manager, dialog, pal);
             sheet.addView(pinGroup);
         }
@@ -1445,9 +1437,10 @@ public final class DashboardActivity extends Activity {
         dialog.show();
     }
 
-    private void addDefaultThemeBtn(LinearLayout row, int mode, String label, int current,
+    private void addDefaultThemeBtn(LinearLayout row, int mode, int current,
             QuotaStyle.AppPalette pal, Dialog parentDialog, boolean rightGap) {
         boolean active = current == mode;
+        String label = QuotaStyle.themeName(mode);
         TextView btn = text(label, 13f, active ? pal.accent : pal.ink,
                 active ? ColorOSUi.FONT_MEDIUM : ColorOSUi.FONT_REGULAR);
         btn.setGravity(Gravity.CENTER);
@@ -1459,7 +1452,7 @@ public final class DashboardActivity extends Activity {
             QuotaWidget.setDefaultTheme(this, mode);
             QuotaWidget.render(this);
             parentDialog.dismiss();
-            ColorOSUi.toastOk(this, "卡片外观已切换为：" + label);
+            ColorOSUi.toastOk(this, "卡片外观已改为「" + label + "」");
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         if (rightGap) lp.setMarginEnd(dp(8));
@@ -1484,7 +1477,7 @@ public final class DashboardActivity extends Activity {
             boolean ok = manager.requestPinAppWidget(new ComponentName(this, providerCls), null, null);
             dialog.dismiss();
             if (!ok) {
-                ColorOSUi.toastInfo(this, "请长按桌面空白处在「卡片中心」添加");
+                ColorOSUi.toastInfo(this, "请长按桌面空白处，在「卡片」中添加");
             }
         });
         parent.addView(item);

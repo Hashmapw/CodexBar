@@ -162,12 +162,30 @@ final class ColorOSUi {
                 action != null ? 4000 : 3000);
     }
 
+    /**
+     * Warning raised from inside a bottom sheet. Sheets are separate dialog windows above the activity, so a capsule on
+     * the activity would sit under the sheet's dim and look like nothing happened.
+     */
+    static void warnIn(Dialog dialog, Activity activity, String title) {
+        View sheetRoot = dialog != null && dialog.isShowing() ? dialog.findViewById(android.R.id.content) : null;
+        if (sheetRoot instanceof FrameLayout) {
+            showCapsuleIn((FrameLayout) sheetRoot, activity, TONE_WARN, R.drawable.ic_warning, title, null, null, null, 2800);
+        } else {
+            toastWarn(activity, title);
+        }
+    }
+
     static void showCapsule(Activity activity, int tone, int iconRes, String title, String subtitle,
             String actionLabel, Runnable action, long durationMs) {
         if (activity == null || activity.isDestroyed() || activity.isFinishing()) return;
         View contentRoot = activity.findViewById(android.R.id.content);
         if (!(contentRoot instanceof FrameLayout)) return;
-        FrameLayout root = (FrameLayout) contentRoot;
+        showCapsuleIn((FrameLayout) contentRoot, activity, tone, iconRes, title, subtitle, actionLabel, action, durationMs);
+    }
+
+    private static void showCapsuleIn(FrameLayout root, Activity activity, int tone, int iconRes, String title,
+            String subtitle, String actionLabel, Runnable action, long durationMs) {
+        if (activity == null || activity.isDestroyed() || activity.isFinishing()) return;
 
         // Dismiss any existing capsule cleanly without stacking
         View existing = root.findViewWithTag(TAG_CAPSULE);
@@ -294,6 +312,9 @@ final class ColorOSUi {
         lp.rightMargin = dp(activity, 16);
         pill.setMinimumWidth(dp(activity, 180));
         root.addView(pill, lp);
+        // Toasts are spoken by TalkBack; keep that for the capsules that replaced them.
+        pill.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        pill.announceForAccessibility(subtitle != null && !subtitle.isEmpty() ? title + "，" + subtitle : title);
 
         pill.setAlpha(0f);
         pill.setTranslationY(-dp(activity, 26));

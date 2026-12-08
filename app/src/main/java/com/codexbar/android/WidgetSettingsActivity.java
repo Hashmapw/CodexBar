@@ -45,6 +45,8 @@ public final class WidgetSettingsActivity extends Activity {
     private LinearLayout content;
     private int activeKind = QuotaWidget.KIND_COMPACT;
     private int targetWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    /** A provider switch is animating toward a commit; further taps wait for the re-render. */
+    private boolean commitPending;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -156,7 +158,7 @@ public final class WidgetSettingsActivity extends Activity {
         QuotaWidget.configPrefs(this).edit().remove("page_" + targetWidgetId).apply();
         QuotaWidget.render(this);
         render();
-        ColorOSUi.toastOk(this, toastMessage != null ? toastMessage : "已同步至桌面卡片");
+        ColorOSUi.toastOk(this, toastMessage != null ? toastMessage : "已更新桌面卡片");
     }
 
     private void render() {
@@ -183,9 +185,7 @@ public final class WidgetSettingsActivity extends Activity {
         top.addView(back, dp(38), dp(38));
         space(top, 11);
 
-        expand(top, text(singleCardMode
-                ? "单卡定制 · " + WidgetPolicy.sizeTitle(activeKind)
-                : "桌面卡片设置", 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
+        expand(top, text(singleCardMode ? "编辑此卡片" : "桌面卡片设置", 19.5f, pal.ink, ColorOSUi.FONT_BOLD));
 
         TextView resetBtn = text("恢复默认", 12.5f, pal.subInk, ColorOSUi.FONT_MEDIUM);
         resetBtn.setPadding(dp(12), dp(6.5f), dp(12), dp(6.5f));
@@ -214,13 +214,13 @@ public final class WidgetSettingsActivity extends Activity {
         if (singleCardMode && !cfg.enabledOverride) {
             LinearLayout inheritCard = vertical(18);
             ColorOSUi.styleCard(inheritCard, pal, 22, 2.5f);
-            inheritCard.addView(text("当前跟随「" + WidgetPolicy.sizeTitle(activeKind) + "」全局配置",
+            inheritCard.addView(text("正在使用「" + WidgetPolicy.sizeTitle(activeKind) + "」通用设置",
                     15f, pal.ink, ColorOSUi.FONT_BOLD));
             space(inheritCard, 5);
-            inheritCard.addView(text("若桌面上添加了多张同尺寸卡片，可切换上方「单独定制此卡」为它配置独立的服务与窗口。",
+            inheritCard.addView(text("桌面上有多张同尺寸卡片时，选择上方「单独设置」可让这张卡片显示不同的服务和配额。",
                     13f, pal.muted, ColorOSUi.FONT_REGULAR));
             space(inheritCard, 14);
-            TextView editGlobal = text("编辑「" + WidgetPolicy.sizeTitle(activeKind) + "」全局配置",
+            TextView editGlobal = text("编辑「" + WidgetPolicy.sizeTitle(activeKind) + "」通用设置",
                     14f, pal.accent, ColorOSUi.FONT_MEDIUM);
             editGlobal.setGravity(Gravity.CENTER);
             editGlobal.setMinHeight(dp(44));
@@ -235,13 +235,13 @@ public final class WidgetSettingsActivity extends Activity {
         }
 
         // Grouped Layout & Strategy Card
-        sectionHeader("布局与展示策略", null, pal);
+        sectionHeader("布局与显示", null, pal);
         space(content, 8);
         renderLayoutSettingsGroup(cfg, singleCardMode, pal);
         space(content, 20);
 
         // Per-Agent Grouped List
-        sectionHeader("服务排序与窗口", "轻点服务定制窗口", pal);
+        sectionHeader("服务", "轻点服务可选择配额", pal);
         space(content, 8);
         renderAgentsGroup(data, cfg, now, pal);
 
@@ -267,10 +267,10 @@ public final class WidgetSettingsActivity extends Activity {
     }
 
     private void confirmReset(boolean singleCardMode, QuotaStyle.AppPalette pal) {
-        String target = singleCardMode ? "此桌面卡片的定制规则" : WidgetPolicy.sizeTitle(activeKind) + " 的布局与窗口配置";
+        String target = singleCardMode ? "这张卡片的单独设置" : "「" + WidgetPolicy.sizeTitle(activeKind) + "」的设置";
         ColorOSUi.showConfirmSheet(this,
                 "恢复默认设置？",
-                "将重置" + target + "为初始推荐状态，并立即刷新桌面小组件。",
+                target + "将恢复为默认。",
                 "恢复默认", true, pal, () -> {
                     if (singleCardMode) {
                         WidgetPolicy.ScopeConfig fresh = new WidgetPolicy.ScopeConfig();
@@ -281,7 +281,7 @@ public final class WidgetSettingsActivity extends Activity {
                     }
                     QuotaWidget.render(this);
                     render();
-                    ColorOSUi.toastOk(this, "已恢复默认设置");
+                    ColorOSUi.toastOk(this, "已恢复默认");
                 });
     }
 
@@ -291,15 +291,15 @@ public final class WidgetSettingsActivity extends Activity {
         LinearLayout bar = line();
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         bar.setBackground(ColorOSUi.capsule(this, pal.surfaceAlt));
-        addSegmentedTab(bar, "2×2 速览", activeKind == QuotaWidget.KIND_COMPACT, pal, () -> {
+        addSegmentedTab(bar, WidgetPolicy.sizeTitle(QuotaWidget.KIND_COMPACT), activeKind == QuotaWidget.KIND_COMPACT, pal, () -> {
             activeKind = QuotaWidget.KIND_COMPACT;
             render();
         });
-        addSegmentedTab(bar, "4×2 双栏", activeKind == QuotaWidget.KIND_MEDIUM, pal, () -> {
+        addSegmentedTab(bar, WidgetPolicy.sizeTitle(QuotaWidget.KIND_MEDIUM), activeKind == QuotaWidget.KIND_MEDIUM, pal, () -> {
             activeKind = QuotaWidget.KIND_MEDIUM;
             render();
         });
-        addSegmentedTab(bar, "4×3 全景", activeKind == QuotaWidget.KIND_FULL, pal, () -> {
+        addSegmentedTab(bar, WidgetPolicy.sizeTitle(QuotaWidget.KIND_FULL), activeKind == QuotaWidget.KIND_FULL, pal, () -> {
             activeKind = QuotaWidget.KIND_FULL;
             render();
         });
@@ -312,19 +312,19 @@ public final class WidgetSettingsActivity extends Activity {
         LinearLayout bar = line();
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         bar.setBackground(ColorOSUi.capsule(this, pal.surfaceAlt));
-        addSegmentedTab(bar, "跟随全局配置", !isCustom, pal, () -> {
+        addSegmentedTab(bar, "通用设置", !isCustom, pal, () -> {
             policy.saveWidgetOverride(targetWidgetId, null);
             QuotaWidget.render(this);
             render();
-            ColorOSUi.toastInfo(this, "已切换为跟随全局");
+            ColorOSUi.toastInfo(this, "已改用通用设置");
         });
-        addSegmentedTab(bar, "单独定制此卡", isCustom, pal, () -> {
+        addSegmentedTab(bar, "单独设置", isCustom, pal, () -> {
             WidgetPolicy.ScopeConfig copy = policy.loadSize(activeKind);
             copy.enabledOverride = true;
             policy.saveWidgetOverride(targetWidgetId, copy);
             QuotaWidget.render(this);
             render();
-            ColorOSUi.toastOk(this, "已开启单卡独立定制");
+            ColorOSUi.toastOk(this, "已开启单独设置");
         });
         content.addView(bar);
     }
@@ -381,7 +381,7 @@ public final class WidgetSettingsActivity extends Activity {
 
         space(stage, 13);
         LinearLayout footer = line();
-        String themeLabel = (singleCardMode && rawTheme < 0) ? "跟随全局" : QuotaStyle.themeName(resolvedTheme);
+        String themeLabel = (singleCardMode && rawTheme < 0) ? "跟随默认" : QuotaStyle.themeName(resolvedTheme);
         LinearLayout themeBtn = line();
         themeBtn.setPadding(dp(12), dp(7), dp(12), dp(7));
         themeBtn.addView(text("外观：" + themeLabel + " ▾", 12.5f, pal.subInk, ColorOSUi.FONT_MEDIUM));
@@ -400,7 +400,7 @@ public final class WidgetSettingsActivity extends Activity {
                         : (activeKind == QuotaWidget.KIND_MEDIUM ? QuotaMediumWidget.class : QuotaWidget.class);
                 ColorOSUi.tappable(pinBtn, ColorOSUi.capsule(this, pal.accent), 0x33ffffff, () -> {
                     boolean ok = mgr.requestPinAppWidget(new ComponentName(this, cls), null, null);
-                    if (!ok) ColorOSUi.toastInfo(this, "请长按桌面空白处在「卡片中心」添加");
+                    if (!ok) ColorOSUi.toastInfo(this, "请长按桌面空白处，在「卡片」中添加");
                 });
                 footer.addView(pinBtn);
             }
@@ -455,7 +455,7 @@ public final class WidgetSettingsActivity extends Activity {
                 top.addView(val);
                 slot.addView(top);
                 space(slot, 3);
-                slot.addView(miniBar(r != null ? r.percent : 0, wPal), -1, dp(3));
+                slot.addView(miniBar(r != null ? r.percent : Double.NaN, wPal), -1, dp(3));
                 card.addView(slot);
             }
         } else {
@@ -495,7 +495,7 @@ public final class WidgetSettingsActivity extends Activity {
                 l0.addView(v0);
                 col.addView(l0);
                 space(col, 3);
-                col.addView(miniBar(r0 != null ? r0.percent : 0, wPal), -1, dp(3.5f));
+                col.addView(miniBar(r0 != null ? r0.percent : Double.NaN, wPal), -1, dp(3.5f));
 
                 if (r1 != null) {
                     space(col, 4.5f);
@@ -558,13 +558,13 @@ public final class WidgetSettingsActivity extends Activity {
 
     private void themePickerSheet(boolean singleCardMode, int currentRaw, QuotaStyle.AppPalette pal) {
         List<Option> opts = new ArrayList<>();
-        if (singleCardMode) opts.add(new Option(-1, "跟随全局外观", "继承默认卡片主题设置"));
-        opts.add(new Option(QuotaStyle.THEME_AUTO, "跟随系统日夜", "浅色与深色模式自动无缝切换"));
-        opts.add(new Option(QuotaStyle.THEME_LIGHT, "水生浅色", "通透雾白底板，清爽耐看"));
-        opts.add(new Option(QuotaStyle.THEME_DARK, "曜石深色", "深邃暗色质感，柔和护眼"));
-        opts.add(new Option(QuotaStyle.THEME_AURORA, "深海凝光", "ColorOS 凝光暗蓝水生渐变"));
+        if (singleCardMode) opts.add(new Option(-1, "跟随默认", "与其他卡片使用相同外观"));
+        opts.add(new Option(QuotaStyle.THEME_AUTO, QuotaStyle.themeName(QuotaStyle.THEME_AUTO), "随系统深色模式切换"));
+        opts.add(new Option(QuotaStyle.THEME_LIGHT, QuotaStyle.themeName(QuotaStyle.THEME_LIGHT), "白色背景"));
+        opts.add(new Option(QuotaStyle.THEME_DARK, QuotaStyle.themeName(QuotaStyle.THEME_DARK), "深灰背景"));
+        opts.add(new Option(QuotaStyle.THEME_AURORA, QuotaStyle.themeName(QuotaStyle.THEME_AURORA), "深蓝渐变背景"));
 
-        optionPickerSheet("桌面卡片外观", opts, currentRaw, pal, picked -> {
+        optionPickerSheet("卡片外观", opts, currentRaw, pal, picked -> {
             if (singleCardMode) {
                 if (picked < 0) QuotaWidget.configPrefs(this).edit().remove("theme_" + targetWidgetId).apply();
                 else QuotaWidget.configPrefs(this).edit().putInt("theme_" + targetWidgetId, picked).apply();
@@ -573,7 +573,7 @@ public final class WidgetSettingsActivity extends Activity {
             }
             QuotaWidget.render(this);
             render();
-            ColorOSUi.toastOk(this, "已应用卡片外观");
+            ColorOSUi.toastOk(this, "已更新卡片外观");
         });
     }
 
@@ -586,94 +586,77 @@ public final class WidgetSettingsActivity extends Activity {
 
         if (activeKind == QuotaWidget.KIND_COMPACT) {
             int mr = cfg.maxRows >= 2 && cfg.maxRows <= 4 ? cfg.maxRows : 4;
-            String rowVal = mr == 4 ? "4 行紧凑" : (mr == 3 ? "3 行适中" : "2 行宽松");
-            addSettingRow(card, "同屏最多行数", rowVal, pal, () -> {
+            addSettingRow(card, "每页行数", mr + " 行", pal, () -> {
                 List<Option> opts = new ArrayList<>();
-                opts.add(new Option(4, "4 行紧凑（推荐）", "2×2 方卡同屏容纳 4 款 Agent"));
-                opts.add(new Option(3, "3 行适中", "留白更充裕，字号与间距更舒展"));
-                opts.add(new Option(2, "2 行宽松", "仅聚焦最核心的 2 项配额"));
-                optionPickerSheet("2×2 同屏最多行数", opts, mr, pal, val -> {
+                opts.add(new Option(4, "4 行（推荐）", "一页最多显示 4 项"));
+                opts.add(new Option(3, "3 行", "间距更宽松"));
+                opts.add(new Option(2, "2 行", "间距最宽松"));
+                optionPickerSheet("每页行数", opts, mr, pal, val -> {
                     cfg.maxRows = val;
-                    commitConfig(cfg, "已更新显示行数");
+                    commitConfig(cfg, "已更新每页行数");
                 });
             });
             card.addView(ColorOSUi.hairline(this, pal, 16));
 
-            addSettingRow(card, "超出单屏时", cfg.paging ? "标题栏翻页 ‹1/2›" : "仅展示首屏", pal, () -> {
-                List<Option> opts = new ArrayList<>();
-                opts.add(new Option(1, "标题栏翻页 ‹1/2›", "右上角显示轻量翻页键，可翻阅全部服务"));
-                opts.add(new Option(0, "仅展示首屏前几项", "隐藏翻页按钮，保持极简卡片标题栏"));
-                optionPickerSheet("超出单屏显示方式", opts, cfg.paging ? 1 : 0, pal, val -> {
-                    cfg.paging = val == 1;
-                    commitConfig(cfg, "已更新翻页设置");
-                });
-            });
+            addPagingRow(card, cfg, pal);
             card.addView(ColorOSUi.hairline(this, pal, 16));
 
-            addDefaultRuleRow(card, "默认选窗策略", cfg, pal);
+            addDefaultRuleRow(card, "每个服务显示", cfg, pal);
         } else if (activeKind == QuotaWidget.KIND_MEDIUM) {
-            String colVal = cfg.columns == 2 ? "固定 2 栏" : (cfg.columns == 3 ? "固定 3 栏" : "自适应 (2/3 栏)");
-            addSettingRow(card, "每页并排列数", colVal, pal, () -> {
+            String colVal = cfg.columns == 2 || cfg.columns == 3 ? cfg.columns + " 列" : "自动";
+            addSettingRow(card, "列数", colVal, pal, () -> {
                 List<Option> opts = new ArrayList<>();
-                opts.add(new Option(0, "按宽度自适应 (2/3 栏)", "根据桌面网格宽度自动排布最佳列数"));
-                opts.add(new Option(2, "固定 2 栏", "双栏宽裕排版，适合长名称窗口"));
-                opts.add(new Option(3, "固定 3 栏", "同屏紧凑并排对比 3 款服务"));
-                optionPickerSheet("4×2 并排列数", opts, cfg.columns, pal, val -> {
+                opts.add(new Option(0, "自动", "根据卡片宽度显示 2 或 3 列"));
+                opts.add(new Option(2, "2 列", "适合名称较长的配额"));
+                opts.add(new Option(3, "3 列", "每页显示 3 个服务"));
+                optionPickerSheet("列数", opts, cfg.columns, pal, val -> {
                     cfg.columns = val;
-                    commitConfig(cfg, "已更新分栏列数");
+                    commitConfig(cfg, "已更新列数");
                 });
             });
             card.addView(ColorOSUi.hairline(this, pal, 16));
 
-            addSettingRow(card, "超出单屏时", cfg.paging ? "标题栏翻页 ‹1/2›" : "仅展示首屏", pal, () -> {
-                List<Option> opts = new ArrayList<>();
-                opts.add(new Option(1, "标题栏翻页 ‹1/2›", "服务较多时可在卡片右上角翻页切换"));
-                opts.add(new Option(0, "仅展示首屏", "隐藏翻页键，仅呈现排序靠前的服务"));
-                optionPickerSheet("超出单屏显示方式", opts, cfg.paging ? 1 : 0, pal, val -> {
-                    cfg.paging = val == 1;
-                    commitConfig(cfg, "已更新翻页设置");
-                });
-            });
+            addPagingRow(card, cfg, pal);
             card.addView(ColorOSUi.hairline(this, pal, 16));
 
-            addDefaultRuleRow(card, "默认主窗口策略", cfg, pal);
+            addDefaultRuleRow(card, "主配额", cfg, pal);
         } else {
-            String colVal = cfg.columns == 0 ? "自适应 (2-4 栏)" : ("固定 " + cfg.columns + " 栏");
-            addSettingRow(card, "分栏列数", colVal, pal, () -> {
+            String colVal = cfg.columns == 0 ? "自动" : (cfg.columns + " 列");
+            addSettingRow(card, "列数", colVal, pal, () -> {
                 List<Option> opts = new ArrayList<>();
-                opts.add(new Option(0, "按宽度自适应 (2-4 栏)", "随卡片拉伸尺寸自动匹配最佳列数"));
-                opts.add(new Option(2, "固定 2 栏", "适合 2-4 款服务宽松展示"));
-                opts.add(new Option(3, "固定 3 栏", "均衡密度，推荐标准 4×3 桌面网格"));
-                opts.add(new Option(4, "固定 4 栏", "高密度全景同屏总览"));
-                optionPickerSheet("4×3 分栏列数", opts, cfg.columns, pal, val -> {
+                opts.add(new Option(0, "自动", "根据卡片宽度显示 2–4 列"));
+                opts.add(new Option(2, "2 列", "适合服务较少时"));
+                opts.add(new Option(3, "3 列", "适合常见的 4×3 尺寸"));
+                opts.add(new Option(4, "4 列", "一页显示最多内容"));
+                optionPickerSheet("列数", opts, cfg.columns, pal, val -> {
                     cfg.columns = val;
-                    commitConfig(cfg, "已更新分栏列数");
+                    commitConfig(cfg, "已更新列数");
                 });
             });
             card.addView(ColorOSUi.hairline(this, pal, 16));
 
-            addSettingRow(card, "默认浏览交互", cfg.autoFlip ? "自动翻页轮播" : "卡片内上下滑动", pal, () -> {
+            addSettingRow(card, "浏览方式", cfg.autoFlip ? "自动轮播" : "上下滑动", pal, () -> {
                 List<Option> opts = new ArrayList<>();
-                opts.add(new Option(0, "卡片内上下滑动", "直接在桌面卡片内垂直滚动浏览全部配额"));
-                opts.add(new Option(1, "自动翻页轮播", "定时自动轮播分页（也可在卡片右上角随时切换）"));
-                optionPickerSheet("4×3 默认浏览交互", opts, cfg.autoFlip ? 1 : 0, pal, val -> {
+                opts.add(new Option(0, "上下滑动", "在卡片内滚动查看全部配额"));
+                opts.add(new Option(1, "自动轮播", "定时自动翻页，也可轻点卡片右上角切换"));
+                optionPickerSheet("浏览方式", opts, cfg.autoFlip ? 1 : 0, pal, val -> {
                     cfg.autoFlip = val == 1;
-                    commitConfig(cfg, "已更新交互模式");
+                    commitConfig(cfg, "已更新浏览方式");
                 });
             });
 
             if (cfg.autoFlip) {
                 card.addView(ColorOSUi.hairline(this, pal, 16));
-                String rVal = cfg.maxRows == 0 ? "按高度自动计算" : ("每页 " + cfg.maxRows + " 行");
-                addSettingRow(card, "轮播每页行数", rVal, pal, () -> {
+                String rVal = cfg.maxRows == 0 ? "自动" : (cfg.maxRows + " 行");
+                addSettingRow(card, "每页行数", rVal, pal, () -> {
                     List<Option> opts = new ArrayList<>();
-                    opts.add(new Option(0, "按卡片高度自动计算", "自动填满当前卡片可视区域"));
-                    opts.add(new Option(1, "每页 1 行", "极简单行轮播"));
-                    opts.add(new Option(2, "每页 2 行", "双行对照轮播"));
-                    opts.add(new Option(3, "每页 3 行", "三行完整轮播"));
-                    optionPickerSheet("轮播每页显示行数", opts, cfg.maxRows, pal, val -> {
+                    opts.add(new Option(0, "自动", "根据卡片高度填满"));
+                    opts.add(new Option(1, "1 行", null));
+                    opts.add(new Option(2, "2 行", null));
+                    opts.add(new Option(3, "3 行", null));
+                    optionPickerSheet("每页行数", opts, cfg.maxRows, pal, val -> {
                         cfg.maxRows = val;
-                        commitConfig(cfg, "已更新轮播行数");
+                        commitConfig(cfg, "已更新每页行数");
                     });
                 });
             }
@@ -682,21 +665,33 @@ public final class WidgetSettingsActivity extends Activity {
         if (!singleCardMode) {
             card.addView(ColorOSUi.hairline(this, pal, 16));
             int hm = policy.heroMode();
-            addSettingRow(card, "App 首页主视觉卡", WidgetPolicy.heroModeName(hm), pal, () -> {
+            addSettingRow(card, "首页概览卡", WidgetPolicy.heroModeName(hm), pal, () -> {
                 List<Option> opts = new ArrayList<>();
-                opts.add(new Option(WidgetPolicy.HERO_WEEKLY, "周限重置优先", "聚焦最早重置的每周配额"));
-                opts.add(new Option(WidgetPolicy.HERO_SOONEST, "最快重置优先", "聚焦距离下次重置最近的窗口"));
-                opts.add(new Option(WidgetPolicy.HERO_BINDING, "剩余最少优先", "聚焦当前最紧缺的配额百分比"));
-                opts.add(new Option(WidgetPolicy.HERO_HIDDEN, "隐藏顶部主视觉卡", "首页仅展示服务配额卡片列表"));
-                optionPickerSheet("App 首页主视觉卡", opts, hm, pal, val -> {
+                for (int mode : new int[]{WidgetPolicy.HERO_WEEKLY, WidgetPolicy.HERO_SOONEST,
+                        WidgetPolicy.HERO_BINDING, WidgetPolicy.HERO_HIDDEN}) {
+                    opts.add(new Option(mode, WidgetPolicy.heroModeName(mode), WidgetPolicy.heroModeHint(mode)));
+                }
+                optionPickerSheet("首页概览卡", opts, hm, pal, val -> {
                     policy.setHeroMode(val);
                     render();
-                    ColorOSUi.toastOk(this, "已更新首页主视觉卡");
+                    ColorOSUi.toastOk(this, "已更新首页概览卡");
                 });
             });
         }
 
         content.addView(card);
+    }
+
+    private void addPagingRow(LinearLayout card, WidgetPolicy.ScopeConfig cfg, QuotaStyle.AppPalette pal) {
+        addSettingRow(card, "服务较多时", cfg.paging ? "翻页查看" : "仅显示第一页", pal, () -> {
+            List<Option> opts = new ArrayList<>();
+            opts.add(new Option(1, "翻页查看", "在卡片右上角翻页"));
+            opts.add(new Option(0, "仅显示第一页", "只显示排在前面的服务"));
+            optionPickerSheet("服务较多时", opts, cfg.paging ? 1 : 0, pal, val -> {
+                cfg.paging = val == 1;
+                commitConfig(cfg, "已更新翻页设置");
+            });
+        });
     }
 
     private void addDefaultRuleRow(LinearLayout card, String title, WidgetPolicy.ScopeConfig cfg,
@@ -708,22 +703,21 @@ public final class WidgetSettingsActivity extends Activity {
                 WidgetPolicy.RULE_WEEKLY,
                 WidgetPolicy.RULE_FIRST
             };
-            String[] names = {"剩余最少（最紧缺）", "5h / 会话优先", "周限优先", "列表第 1 项"};
             String[] descs = {
-                "自动挑选当前剩余百分比最低的配额窗口",
-                "优先展示 5 小时或短期会话配额窗口",
-                "优先展示每周配额窗口与重置倒计时",
-                "固定展示服务返回的第一个配额窗口"
+                "自动选择剩余比例最低的配额",
+                "优先显示 5 小时或会话配额",
+                "优先显示每周配额",
+                "始终显示服务的第一项配额"
             };
             int curIdx = 0;
             List<Option> opts = new ArrayList<>();
             for (int i = 0; i < specs.length; i++) {
                 if (specs[i].equals(cfg.defaultRule)) curIdx = i;
-                opts.add(new Option(i, names[i], descs[i]));
+                opts.add(new Option(i, WidgetPolicy.ruleLabel(specs[i]), descs[i]));
             }
             optionPickerSheet(title, opts, curIdx, pal, idx -> {
                 cfg.defaultRule = specs[idx];
-                commitConfig(cfg, "已更新默认选窗策略");
+                commitConfig(cfg, "已更新显示规则");
             });
         });
     }
@@ -767,9 +761,9 @@ public final class WidgetSettingsActivity extends Activity {
         if (allOrdered.isEmpty()) {
             LinearLayout empty = vertical(20);
             ColorOSUi.styleCard(empty, pal, 22, 2);
-            empty.addView(text("尚未同步服务列表", 15f, pal.ink, ColorOSUi.FONT_BOLD));
+            empty.addView(text("还没有服务数据", 15f, pal.ink, ColorOSUi.FONT_BOLD));
             space(empty, 4);
-            empty.addView(text("返回首页连接 Mac 并同步一次快照后，即可在此调整各服务的显示顺序与专属配额窗口。",
+            empty.addView(text("连接 Mac 并完成首次同步后，可以在这里调整服务顺序和显示的配额。",
                     13f, pal.muted, ColorOSUi.FONT_REGULAR));
             content.addView(empty);
             return;
@@ -814,14 +808,14 @@ public final class WidgetSettingsActivity extends Activity {
                     cfg.providerOrder.clear();
                     cfg.providerOrder.addAll(orderIds);
                     swap(cfg.providerOrder, index, index - 1);
-                    commitConfig(cfg, "已调整 " + p.name + " 顺序");
+                    commitConfig(cfg, "已调整 " + p.name + " 的顺序");
                 }), dp(28), dp(28));
                 space(row, 4);
                 row.addView(orderBtn(R.drawable.ic_arrow_down, "下移", index < allOrdered.size() - 1, pal, () -> {
                     cfg.providerOrder.clear();
                     cfg.providerOrder.addAll(orderIds);
                     swap(cfg.providerOrder, index, index + 1);
-                    commitConfig(cfg, "已调整 " + p.name + " 顺序");
+                    commitConfig(cfg, "已调整 " + p.name + " 的顺序");
                 }), dp(28), dp(28));
                 space(row, 8);
             }
@@ -829,15 +823,24 @@ public final class WidgetSettingsActivity extends Activity {
             ColorOSUi.SwitchView sw = new ColorOSUi.SwitchView(this, enabled, pal);
             sw.setContentDescription((enabled ? "隐藏 " : "显示 ") + p.name);
             sw.setOnClickListener(v -> {
-                if (enabled && totalEnabled <= 1) {
-                    ColorOSUi.toastWarn(this, "请至少保留 1 项显示的服务");
+                // The commit is delayed for the switch animation, so read the live state rather than the values
+                // captured at render time; a second quick tap could otherwise hide every service.
+                if (commitPending) return;
+                boolean nowEnabled = !cfg.disabledProviders.contains(p.id);
+                int liveEnabled = 0;
+                for (Dashboard.Provider q : allOrdered) if (!cfg.disabledProviders.contains(q.id)) liveEnabled++;
+                if (nowEnabled && liveEnabled <= 1) {
+                    ColorOSUi.toastWarn(this, "至少保留一个服务");
                     return;
                 }
-                sw.setCheckedAnimated(!enabled);
-                if (enabled) cfg.disabledProviders.add(p.id);
+                commitPending = true;
+                sw.setCheckedAnimated(!nowEnabled);
+                if (nowEnabled) cfg.disabledProviders.add(p.id);
                 else cfg.disabledProviders.remove(p.id);
-                sw.postDelayed(() -> commitConfig(cfg,
-                        p.name + (enabled ? " 已在此卡片隐藏" : " 已开启显示")), 140);
+                sw.postDelayed(() -> {
+                    commitPending = false;
+                    commitConfig(cfg, (nowEnabled ? "已隐藏 " : "已显示 ") + p.name);
+                }, 140);
             });
             row.addView(sw);
 
@@ -881,26 +884,27 @@ public final class WidgetSettingsActivity extends Activity {
         space(head, 12);
         LinearLayout col = vertical(0);
         col.addView(text(p.name, 18.5f, pal.ink, ColorOSUi.FONT_BOLD));
-        col.addView(text(WidgetPolicy.sizeTitle(activeKind) + " · 窗口显示规则", 12.5f, pal.muted, ColorOSUi.FONT_REGULAR));
+        col.addView(text(WidgetPolicy.sizeTitle(activeKind) + " · 显示设置", 12.5f, pal.muted, ColorOSUi.FONT_REGULAR));
         expand(head, col);
 
         ColorOSUi.SwitchView sw = new ColorOSUi.SwitchView(this, enabled, pal);
+        sw.setContentDescription((enabled ? "隐藏 " : "显示 ") + p.name);
         sw.setOnClickListener(v -> {
             if (enabled && enabledCount <= 1) {
-                ColorOSUi.toastWarn(this, "请至少保留 1 项显示的服务");
+                ColorOSUi.warnIn(dialog, this, "至少保留一个服务");
                 return;
             }
             if (enabled) cfg.disabledProviders.add(p.id);
             else cfg.disabledProviders.remove(p.id);
             dialog.dismiss();
-            commitConfig(cfg, p.name + (enabled ? " 已隐藏" : " 已开启显示"));
+            commitConfig(cfg, (enabled ? "已隐藏 " : "已显示 ") + p.name);
         });
         head.addView(sw);
         sheet.addView(head);
 
         if (!enabled) {
             space(sheet, 16);
-            TextView tip = text("开启右上角开关后，可针对此尺寸卡片定制 " + p.name + " 的展示窗口。",
+            TextView tip = text("打开右上角的开关后，可以选择 " + p.name + " 显示哪些配额。",
                     13.5f, pal.muted, ColorOSUi.FONT_REGULAR);
             sheet.addView(tip);
             space(sheet, 16);
@@ -912,56 +916,61 @@ public final class WidgetSettingsActivity extends Activity {
         space(sheet, 16);
         if (activeKind == QuotaWidget.KIND_COMPACT) {
             if (enabledCount == 1 && windows.size() > 1) {
-                sheet.addView(text("单服务展开模式 · 勾选要展示的窗口", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
+                sheet.addView(text("选择要显示的配额", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
                 space(sheet, 9);
                 renderWindowToggleFlow(sheet, windows, rule, cfg, dialog, p, enabledCount, now, pal);
             } else {
-                sheet.addView(text("选择在 2×2 卡片展示的窗口", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
+                sheet.addView(text("显示哪项配额", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
                 space(sheet, 9);
                 renderPrimarySpecFlow(sheet, windows, rule, cfg, dialog, pal);
             }
         } else if (activeKind == QuotaWidget.KIND_MEDIUM) {
-            sheet.addView(text("第 1 行主窗口（带进度条与倒计时）", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
+            sheet.addView(text("主配额（含进度条和倒计时）", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
             space(sheet, 9);
             renderPrimarySpecFlow(sheet, windows, rule, cfg, dialog, pal);
 
             if (windows.size() > 1) {
                 space(sheet, 16);
-                sheet.addView(text("第 2 行副窗口", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
+                sheet.addView(text("副配额", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
                 space(sheet, 9);
                 FlowRow sec = new FlowRow(this, dp(7), dp(7));
-                addSheetChip(sec, "自动配对", WidgetPolicy.SEC_AUTO.equals(rule.secondarySpec), pal, () -> {
+                String secondUpdated = "已更新 " + p.name + " 的副配额";
+                addSheetChip(sec, WidgetPolicy.ruleLabel(WidgetPolicy.SEC_AUTO),
+                        WidgetPolicy.SEC_AUTO.equals(rule.secondarySpec), pal, () -> {
                     rule.secondarySpec = WidgetPolicy.SEC_AUTO;
                     dialog.dismiss();
-                    commitConfig(cfg, "已更新 " + p.name + " 副窗口");
+                    commitConfig(cfg, secondUpdated);
                 });
-                addSheetChip(sec, "不显示", WidgetPolicy.SEC_NONE.equals(rule.secondarySpec), pal, () -> {
+                addSheetChip(sec, WidgetPolicy.ruleLabel(WidgetPolicy.SEC_NONE),
+                        WidgetPolicy.SEC_NONE.equals(rule.secondarySpec), pal, () -> {
                     rule.secondarySpec = WidgetPolicy.SEC_NONE;
                     dialog.dismiss();
-                    commitConfig(cfg, "已隐藏 " + p.name + " 第 2 行");
+                    commitConfig(cfg, "已隐藏 " + p.name + " 的副配额");
                 });
-                addSheetChip(sec, "5h优先", WidgetPolicy.RULE_SESSION.equals(rule.secondarySpec), pal, () -> {
+                addSheetChip(sec, WidgetPolicy.ruleLabel(WidgetPolicy.RULE_SESSION),
+                        WidgetPolicy.RULE_SESSION.equals(rule.secondarySpec), pal, () -> {
                     rule.secondarySpec = WidgetPolicy.RULE_SESSION;
                     dialog.dismiss();
-                    commitConfig(cfg, "已更新 " + p.name + " 副窗口");
+                    commitConfig(cfg, secondUpdated);
                 });
-                addSheetChip(sec, "周限优先", WidgetPolicy.RULE_WEEKLY.equals(rule.secondarySpec), pal, () -> {
+                addSheetChip(sec, WidgetPolicy.ruleLabel(WidgetPolicy.RULE_WEEKLY),
+                        WidgetPolicy.RULE_WEEKLY.equals(rule.secondarySpec), pal, () -> {
                     rule.secondarySpec = WidgetPolicy.RULE_WEEKLY;
                     dialog.dismiss();
-                    commitConfig(cfg, "已更新 " + p.name + " 副窗口");
+                    commitConfig(cfg, secondUpdated);
                 });
                 for (String w : windows) {
                     String spec = "label:" + w;
                     addSheetChip(sec, QuotaStyle.label(w), spec.equalsIgnoreCase(rule.secondarySpec), pal, () -> {
                         rule.secondarySpec = spec;
                         dialog.dismiss();
-                        commitConfig(cfg, "已更新 " + p.name + " 副窗口");
+                        commitConfig(cfg, secondUpdated);
                     });
                 }
                 sheet.addView(sec);
             }
         } else {
-            sheet.addView(text("勾选在 4×3 全景卡显示的窗口", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
+            sheet.addView(text("选择要显示的配额", 13f, pal.muted, ColorOSUi.FONT_MEDIUM));
             space(sheet, 9);
             renderWindowToggleFlow(sheet, windows, rule, cfg, dialog, p, enabledCount, now, pal);
         }
@@ -975,32 +984,22 @@ public final class WidgetSettingsActivity extends Activity {
             WidgetPolicy.AgentRule rule, WidgetPolicy.ScopeConfig cfg, Dialog dialog, QuotaStyle.AppPalette pal) {
         FlowRow flow = new FlowRow(this, dp(7), dp(7));
         String cur = rule.primarySpec == null ? WidgetPolicy.RULE_DEFAULT : rule.primarySpec;
-        addSheetChip(flow, "跟随默认", WidgetPolicy.RULE_DEFAULT.equals(cur), pal, () -> {
-            rule.primarySpec = WidgetPolicy.RULE_DEFAULT;
-            dialog.dismiss();
-            commitConfig(cfg, "已切换为跟随默认策略");
-        });
-        addSheetChip(flow, "剩余最少", WidgetPolicy.RULE_BINDING.equals(cur), pal, () -> {
-            rule.primarySpec = WidgetPolicy.RULE_BINDING;
-            dialog.dismiss();
-            commitConfig(cfg, "已设为展示剩余最少窗口");
-        });
-        addSheetChip(flow, "5h优先", WidgetPolicy.RULE_SESSION.equals(cur), pal, () -> {
-            rule.primarySpec = WidgetPolicy.RULE_SESSION;
-            dialog.dismiss();
-            commitConfig(cfg, "已设为 5h / 会话优先");
-        });
-        addSheetChip(flow, "周限优先", WidgetPolicy.RULE_WEEKLY.equals(cur), pal, () -> {
-            rule.primarySpec = WidgetPolicy.RULE_WEEKLY;
-            dialog.dismiss();
-            commitConfig(cfg, "已设为周限优先");
-        });
+        String[] rules = {WidgetPolicy.RULE_DEFAULT, WidgetPolicy.RULE_BINDING, WidgetPolicy.RULE_SESSION,
+            WidgetPolicy.RULE_WEEKLY};
+        for (String spec : rules) {
+            String name = WidgetPolicy.ruleLabel(spec);
+            addSheetChip(flow, name, spec.equals(cur), pal, () -> {
+                rule.primarySpec = spec;
+                dialog.dismiss();
+                commitConfig(cfg, "已改为「" + name + "」");
+            });
+        }
         for (String w : windows) {
             String spec = "label:" + w;
             addSheetChip(flow, QuotaStyle.label(w), spec.equalsIgnoreCase(cur), pal, () -> {
                 rule.primarySpec = spec;
                 dialog.dismiss();
-                commitConfig(cfg, "已指定窗口：" + QuotaStyle.label(w));
+                commitConfig(cfg, "已改为显示「" + QuotaStyle.label(w) + "」");
             });
         }
         parent.addView(flow);
@@ -1010,7 +1009,7 @@ public final class WidgetSettingsActivity extends Activity {
             WidgetPolicy.AgentRule rule, WidgetPolicy.ScopeConfig cfg, Dialog dialog,
             Dashboard.Provider p, int enabledCount, long now, QuotaStyle.AppPalette pal) {
         if (windows.isEmpty()) {
-            parent.addView(text("同步一次快照后即可勾选具体窗口", 13f, pal.muted, ColorOSUi.FONT_REGULAR));
+            parent.addView(text("完成首次同步后即可选择", 13f, pal.muted, ColorOSUi.FONT_REGULAR));
             return;
         }
         FlowRow flow = new FlowRow(this, dp(7), dp(7));
@@ -1019,7 +1018,7 @@ public final class WidgetSettingsActivity extends Activity {
             addSheetChip(flow, (shown ? "✓ " : "") + QuotaStyle.label(w), shown, pal, () -> {
                 if (shown) {
                     if (windows.size() - rule.hiddenWindows.size() <= 1) {
-                        ColorOSUi.toastWarn(this, "请至少保留 1 个显示的窗口");
+                        ColorOSUi.warnIn(dialog, this, "至少保留一项配额");
                         return;
                     }
                     rule.hiddenWindows.add(w);
@@ -1027,7 +1026,7 @@ public final class WidgetSettingsActivity extends Activity {
                     rule.hiddenWindows.remove(w);
                 }
                 dialog.dismiss();
-                commitConfig(cfg, "已更新 " + p.name + " 显示窗口");
+                commitConfig(cfg, "已更新 " + p.name + " 显示的配额");
                 agentWindowSheet(p, enabledCount, cfg, now, pal);
             });
         }
@@ -1057,7 +1056,7 @@ public final class WidgetSettingsActivity extends Activity {
 
     private String agentPreviewSummary(Dashboard.Provider p, WidgetPolicy.ScopeConfig cfg,
             WidgetPolicy.AgentRule rule, boolean enabled, long now) {
-        if (!enabled) return "已在此尺寸卡片中隐藏";
+        if (!enabled) return "已隐藏";
         if (activeKind == QuotaWidget.KIND_COMPACT) {
             Dashboard.Row r = WidgetPolicy.resolvePrimary(p, cfg, now);
             String win = r != null ? QuotaStyle.label(r.label) + (r.value.isEmpty() ? "" : " " + r.value) : "等待数据";
@@ -1073,7 +1072,7 @@ public final class WidgetSettingsActivity extends Activity {
         int total = p.rows.size();
         int hidden = 0;
         for (Dashboard.Row r : p.rows) if (rule.hiddenWindows.contains(r.label)) hidden++;
-        return total > 0 ? "展示 " + Math.max(1, total - hidden) + "/" + total + " 项配额窗口" : "展示全部可用窗口";
+        return total > 0 ? "显示 " + Math.max(1, total - hidden) + "/" + total + " 项配额" : "显示全部配额";
     }
 
     // MARK: - Generic ColorOS Bottom Option Picker Sheet
@@ -1143,12 +1142,12 @@ public final class WidgetSettingsActivity extends Activity {
             LinearLayout sheet = vertical(0);
             Dialog dialog = ColorOSUi.createBottomSheet(this, sheet, pal);
             space(sheet, 14);
-            sheet.addView(text("ColorOS 后台定时同步保活", 18.5f, pal.ink, ColorOSUi.FONT_BOLD));
+            sheet.addView(text("允许后台同步", 18.5f, pal.ink, ColorOSUi.FONT_BOLD));
             space(sheet, 8);
-            sheet.addView(text("为避免系统省电策略延后 15 分钟后台配额同步，建议在「应用详情 → 耗电管理」开启「允许完全后台行为」。",
+            sheet.addView(text("桌面卡片每 15 分钟更新一次。为避免省电策略延迟更新，建议在「应用详情 → 耗电管理」中开启「允许完全后台行为」。",
                     13.5f, pal.muted, ColorOSUi.FONT_REGULAR));
             space(sheet, 18);
-            TextView go = text("前往应用耗电管理", 15f, 0xffffffff, ColorOSUi.FONT_MEDIUM);
+            TextView go = text("前往设置", 15f, 0xffffffff, ColorOSUi.FONT_MEDIUM);
             go.setGravity(Gravity.CENTER);
             go.setMinHeight(dp(48));
             ColorOSUi.tappable(go, ColorOSUi.capsule(this, pal.accent), 0x33ffffff, () -> {
@@ -1163,8 +1162,8 @@ public final class WidgetSettingsActivity extends Activity {
         });
         row.addView(icon(R.drawable.ic_battery_bolt, ignoring ? pal.ok : pal.warn), dp(18), dp(18));
         space(row, 10);
-        expand(row, text("息屏后台同步保活", 14.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
-        row.addView(text(ignoring ? "已优化" : "去设置", 13f, ignoring ? pal.muted : pal.accent, ColorOSUi.FONT_MEDIUM));
+        expand(row, text("后台同步", 14.5f, pal.ink, ColorOSUi.FONT_MEDIUM));
+        row.addView(text(ignoring ? "已允许" : "去设置", 13f, ignoring ? pal.muted : pal.accent, ColorOSUi.FONT_MEDIUM));
         space(row, 4);
         row.addView(icon(R.drawable.ic_chevron_right, pal.muted), dp(15), dp(15));
         content.addView(row);

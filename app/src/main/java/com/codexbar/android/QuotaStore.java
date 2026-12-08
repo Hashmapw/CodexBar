@@ -69,36 +69,6 @@ final class QuotaStore {
         return out;
     }
 
-    String status(Dashboard data) {
-        String error = lastError();
-        if (data.generatedAt <= 0) {
-            if (!error.isEmpty()) return error;
-            return endpoint().isEmpty() ? "尚未连接服务器" : "等待第一份配额快照";
-        }
-        String stamp = Dashboard.when(data.generatedAt);
-        if (!error.isEmpty()) return error + " · 数据截至 " + stamp;
-        switch (data.freshness(data.providers, data.serverNow())) {
-            case Dashboard.MAC_OFFLINE: return "Mac 离线 · 数据截至 " + stamp;
-            case Dashboard.NOT_SYNCED: return "未同步 · 数据截至 " + stamp;
-            case Dashboard.PARTIAL: return "已同步 " + stamp + " · 部分数据过时";
-            default: return "已同步 " + stamp;
-        }
-    }
-
-    /** Status for cramped headers such as the 4x2 card: "Mac 离线 07:23". */
-    String shortStatus(Dashboard data) {
-        if (data.generatedAt <= 0) return status(data);
-        String stamp = Dashboard.when(data.generatedAt);
-        if (unpaired()) return "配对已失效";
-        if (!lastError().isEmpty()) return "未连接 " + stamp;
-        switch (data.freshness(data.providers, data.serverNow())) {
-            case Dashboard.MAC_OFFLINE: return "Mac 离线 " + stamp;
-            case Dashboard.NOT_SYNCED: return "未同步 " + stamp;
-            case Dashboard.PARTIAL: return "部分过时 " + stamp;
-            default: return "已同步 " + stamp;
-        }
-    }
-
     int health(Dashboard data) {
         if (!lastError().isEmpty() && (data.generatedAt <= 0 || unpaired())) return FAIL;
         if (!lastError().isEmpty()) return WARN;
@@ -114,10 +84,10 @@ final class QuotaStore {
         if (!text.contains("://")) text = "https://" + text;
         URI uri;
         try { uri = new URI(text); }
-        catch (URISyntaxException e) { throw new IllegalArgumentException("服务器地址格式不对"); }
+        catch (URISyntaxException e) { throw new IllegalArgumentException("服务器地址格式有误"); }
         if (!"https".equalsIgnoreCase(uri.getScheme())) throw new IllegalArgumentException("请使用 HTTPS 地址");
         String host = uri.getHost();
-        if (host == null || host.isEmpty() || uri.getUserInfo() != null) throw new IllegalArgumentException("服务器地址格式不对");
+        if (host == null || host.isEmpty() || uri.getUserInfo() != null) throw new IllegalArgumentException("服务器地址格式有误");
         int port = uri.getPort();
         return "https://" + host.toLowerCase(Locale.ROOT) + (port > 0 && port != 443 ? ":" + port : "");
     }
@@ -147,7 +117,7 @@ final class QuotaStore {
         catch (IllegalArgumentException e) { throw new PairingException(e.getMessage()); }
         prefs.edit().putString("pairOrigin", origin).apply();
         String code = normalizeCode(rawCode);
-        if (code == null) throw new PairingException("配对码不对：请输入服务器显示的 8 位数字和大写字母");
+        if (code == null) throw new PairingException("请输入服务器上显示的 8 位配对码");
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(origin + PAIR_PATH).openConnection();
@@ -168,7 +138,7 @@ final class QuotaStore {
                 String token = reply.optString("token", "");
                 String path = reply.optString("snapshotPath", SNAPSHOT_PATH);
                 if (!token.matches("[A-Za-z0-9_-]{32,128}") || !path.startsWith("/")) {
-                    throw new PairingException("服务器的配对回应无效");
+                    throw new PairingException("服务器返回的配对信息无效");
                 }
                 String oldEndpoint = endpoint();
                 String oldToken = null;
@@ -178,20 +148,20 @@ final class QuotaStore {
                 if (oldToken != null && !oldToken.equals(token)) revoke(oldEndpoint, oldToken);
                 return;
             }
-            if (status == 403) throw new PairingException("配对码无效或已过期。请在服务器上重新运行 codexbar pair");
+            if (status == 403) throw new PairingException("配对码无效或已过期，请在服务器上重新运行 codexbar pair");
             if (status == 429) {
                 long wait = Math.max(1, reply.optLong("retryAfter", 60));
                 throw new PairingException("尝试次数过多，请 " + (wait >= 60 ? (wait + 59) / 60 + " 分钟" : wait + " 秒") + "后再试");
             }
             if (status == 404 || status == 405) {
-                throw new PairingException("这台服务器还没有启用配对。请先在 Mac 上运行 server/install.py 更新中转服务");
+                throw new PairingException("该服务器尚未启用配对，请先在 Mac 上运行 server/install.py 更新中转服务");
             }
-            if (status >= 300 && status < 400) throw new PairingException("服务器把请求重定向了，请直接填写 HTTPS 地址");
-            throw new PairingException("服务器返回 HTTP " + status);
+            if (status >= 300 && status < 400) throw new PairingException("服务器返回了重定向，请填写最终的 HTTPS 地址");
+            throw new PairingException("服务器错误（HTTP " + status + "）");
         } catch (SSLException e) {
-            throw new PairingException("HTTPS 证书无效，无法安全连接这台服务器");
+            throw new PairingException("服务器证书无效，无法安全连接");
         } catch (UnknownHostException e) {
-            throw new PairingException("找不到这个服务器地址，请检查拼写");
+            throw new PairingException("找不到该服务器，请检查地址");
         } catch (IOException | JSONException e) {
             throw new PairingException("无法连接服务器，请检查地址和网络");
         } catch (Exception e) {
@@ -326,11 +296,11 @@ final class QuotaStore {
                 error = "配对已失效，请重新配对";
                 unpaired = true;
             } else if (code == 503) {
-                error = "服务器还没收到 Mac 的数据";
+                error = "服务器还没有收到 Mac 的数据";
             } else {
-                error = "服务器返回 HTTP " + code;
+                error = "服务器错误（HTTP " + code + "）";
             }
-        } catch (JSONException invalid) { error = "服务器返回的快照格式不兼容"; }
+        } catch (JSONException invalid) { error = "服务器返回的数据格式不兼容"; }
         catch (Exception network) { error = "无法连接服务器"; }
         finally { if (connection != null) connection.disconnect(); }
         synchronized (LOCK) {

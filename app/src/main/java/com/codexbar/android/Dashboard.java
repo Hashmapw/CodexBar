@@ -110,12 +110,6 @@ final class Dashboard {
         return next;
     }
 
-    /** Short reason for a stale provider, e.g. "Mac 离线 · 截至 22:10". */
-    String staleNote(Provider p, long serverNow) {
-        String reason = offlineAtFetch ? "Mac 离线" : (!p.note.isEmpty() ? p.note : (aged(serverNow) ? "未同步" : "数据过时"));
-        return reason + " · 截至 " + when(dataTime(p));
-    }
-
     static final class FeaturedReset {
         final Provider provider;
         final Row row;
@@ -153,7 +147,7 @@ final class Dashboard {
                     }
                 }
             }
-            if (minR != null && minR.reset > now) return new FeaturedReset(minP, minR, "最紧缺配额");
+            if (minR != null && minR.reset > now) return new FeaturedReset(minP, minR, "余量最少");
         }
         Provider weeklyProvider = null, anyProvider = null;
         Row weeklyRow = null, anyRow = null;
@@ -363,8 +357,8 @@ final class Dashboard {
     }
 
     static String resetLabel(Row row, long now) {
-        if (row.reset <= 0) return Double.isFinite(row.percent) ? "未提供重置时间" : "";
-        if (row.reset <= now) return "已过重置时间 · 等待新数据";
+        if (row.reset <= 0) return "";
+        if (row.reset <= now) return "已过重置时间，等待新数据";
         long minutes = (row.reset - now + 59999) / 60000;
         if (minutes >= 1440) return "距重置 " + minutes / 1440 + " 天 " + (minutes % 1440) / 60 + " 小时";
         if (minutes >= 60) return "距重置 " + minutes / 60 + " 小时 " + minutes % 60 + " 分";
@@ -373,7 +367,7 @@ final class Dashboard {
 
     static String resetCountdown(Row row, long now) {
         if (row == null || row.reset <= 0) return "";
-        if (row.reset <= now) return "等待刷新";
+        if (row.reset <= now) return "待刷新";
         long minutes = (row.reset - now + 59999) / 60000;
         if (minutes >= 1440) return (minutes / 1440) + " 天 " + ((minutes % 1440) / 60) + " 小时";
         if (minutes >= 60) return (minutes / 60) + " 小时 " + (minutes % 60) + " 分";

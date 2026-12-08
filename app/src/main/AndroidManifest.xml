@@ -38,7 +38,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/quota_widget_medium"/>
         </receiver>
-        <receiver android:name=".QuotaWidget" android:exported="true" android:label="CodexBar · AI 配额">
+        <receiver android:name=".QuotaWidget" android:exported="true" android:label="CodexBar · 4×3 全景">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>

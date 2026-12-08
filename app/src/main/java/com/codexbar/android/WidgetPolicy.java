@@ -159,10 +159,11 @@ final class WidgetPolicy {
         return "size_3";
     }
 
+    /** Same names as the launcher's widget picker and the size tabs in settings. */
     static String sizeTitle(int kind) {
-        if (kind == QuotaWidget.KIND_COMPACT) return "2×2 紧凑卡";
-        if (kind == QuotaWidget.KIND_MEDIUM) return "4×2 横向卡";
-        return "4×3 全景卡";
+        if (kind == QuotaWidget.KIND_COMPACT) return "2×2 速览";
+        if (kind == QuotaWidget.KIND_MEDIUM) return "4×2 双栏";
+        return "4×3 全景";
     }
 
     int heroMode() {
@@ -175,10 +176,19 @@ final class WidgetPolicy {
 
     static String heroModeName(int mode) {
         switch (mode) {
-            case HERO_SOONEST: return "最快重置优先";
-            case HERO_BINDING: return "剩余最少优先";
-            case HERO_HIDDEN: return "隐藏顶部大卡";
-            default: return "周限重置优先";
+            case HERO_SOONEST: return "最快重置";
+            case HERO_BINDING: return "余量最少";
+            case HERO_HIDDEN: return "不显示";
+            default: return "周限重置";
+        }
+    }
+
+    static String heroModeHint(int mode) {
+        switch (mode) {
+            case HERO_SOONEST: return "突出显示最先重置的配额，不限周期";
+            case HERO_BINDING: return "突出显示剩余比例最低的配额";
+            case HERO_HIDDEN: return "首页直接显示服务列表，可在「桌面卡片」中恢复";
+            default: return "突出显示最先重置的每周配额";
         }
     }
 
@@ -383,11 +393,11 @@ final class WidgetPolicy {
 
     static String ruleLabel(String spec) {
         if (spec == null || RULE_DEFAULT.equals(spec)) return "跟随默认";
-        if (RULE_BINDING.equals(spec)) return "剩余最少";
-        if (RULE_SESSION.equals(spec)) return "5h/会话优先";
+        if (RULE_BINDING.equals(spec)) return "余量最少";
+        if (RULE_SESSION.equals(spec)) return "5 小时优先";
         if (RULE_WEEKLY.equals(spec)) return "周限优先";
-        if (RULE_FIRST.equals(spec)) return "第 1 项";
-        if (SEC_AUTO.equals(spec)) return "自动配对";
+        if (RULE_FIRST.equals(spec)) return "第一项";
+        if (SEC_AUTO.equals(spec)) return "自动";
         if (SEC_NONE.equals(spec)) return "不显示";
         if (spec.startsWith("label:")) return QuotaStyle.label(spec.substring(6));
         return spec;

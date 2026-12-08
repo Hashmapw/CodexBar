@@ -131,9 +131,9 @@ final class QuotaStyle {
 
     static String themeName(int mode) {
         switch (mode) {
-            case THEME_LIGHT: return "水生浅色";
-            case THEME_DARK: return "曜石深色";
-            case THEME_AURORA: return "深海凝光";
+            case THEME_LIGHT: return "浅色";
+            case THEME_DARK: return "深色";
+            case THEME_AURORA: return "深海";
             default: return "跟随系统";
         }
     }
@@ -195,8 +195,16 @@ final class QuotaStyle {
         return pal.value;
     }
 
+    /** Window name for the narrow 4x3 grid cells, e.g. "Gemini 5h" and "Claude 周" instead of "Gemin…". */
+    static String shortLabel(String raw) {
+        return label(raw).replace("Claude/GPT", "Claude").replace(" · 5 小时", " 5h").replace(" · 每周", " 周")
+                .replace("积分余额", "积分").replace(" 专属", "");
+    }
+
     static String label(String raw) {
         if (raw == null) return "";
+        // Cached snapshots store this placeholder row verbatim and settings compare against it, so only rename it here.
+        if (Dashboard.READ_FAILED.equals(raw)) return "读取失败";
         switch (raw.toLowerCase(Locale.ROOT)) {
             case "weekly": return "每周";
             case "session": return "会话";

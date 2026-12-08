@@ -1,7 +1,7 @@
 <resources>
-    <string name="widget_desc_full">ColorOS 水生全景卡片 · 多栏分组展示 AI 配额与重置倒计时，支持滑动与轮播（4×3）</string>
-    <string name="widget_desc_medium">ColorOS 水生横向卡片 · 双栏/三栏直观对比核心配额进度与倒计时，支持叠放（4×2）</string>
-    <string name="widget_desc_compact">ColorOS 水生方形卡片 · 紧凑速览 4 款 Agent 最紧缺配额，原生支持桌面叠放（2×2）</string>
+    <string name="widget_desc_full">显示全部服务的配额和重置倒计时，可滑动或自动轮播</string>
+    <string name="widget_desc_medium">并排显示多个服务的配额和重置倒计时，可叠放</string>
+    <string name="widget_desc_compact">最多显示 4 个服务，各显示一项配额，可叠放</string>
     <style name="SheetAnim" parent="@android:style/Animation.Dialog">
         <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
         <item name="android:windowExitAnimation">@anim/sheet_exit</item>
