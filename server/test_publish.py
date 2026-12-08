@@ -6,6 +6,26 @@ from publish import main, snapshot
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_antigravity_keeps_both_periods_of_each_reported_family(self):
+        for idle_family in ("gemini", "3p"):
+            with self.subTest(idle_family=idle_family):
+                windows = []
+                expected = []
+                for family, name in (("gemini", "Gemini"), ("3p", "Claude/GPT")):
+                    for period, label in (("5h", "5-hour"), ("weekly", "weekly")):
+                        idle = family == idle_family
+                        row = {"kind": f"antigravity-quota-summary-{family}-{period}", "label": f"{name} {label}",
+                               "remainingPercent": 100 if idle else 67,
+                               "resetAt": "1970-01-01T00:00:00Z" if idle else "2026-12-12T12:00:00Z"}
+                        windows.append({**row, "idle": idle})
+                        expected.append({**row, "resetAt": None} if idle else row)
+                provider = {"id": "antigravity", "name": "Antigravity", "windows": windows}
+                source = {"schemaVersion": 1, "generatedAt": "2026-12-07T12:00:00Z", "providers": [provider]}
+                self.assertEqual(snapshot(source)["providers"][0]["windows"], expected)
+                # A partial upstream report should not synthesize the missing family's quotas.
+                provider["windows"] = windows[:2]
+                self.assertEqual(snapshot(source)["providers"][0]["windows"], expected[:2])
+
     def test_publisher_disables_real_claude_cli_only_in_reclaude_mode(self):
         for args in ([], ["--reclaude"]):
             with self.subTest(args=args), patch("sys.argv", ["publish.py", "host", "--cli", "/cli", *args]), \
