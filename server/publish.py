@@ -28,7 +28,8 @@ def snapshot(source, *, reclaude=False):
         provider = {"id": p["id"], "name": p["name"], "enabled": True,
                     "updatedAt": usage.get("updatedAt"), "windows": []}
         for w in usage["windows"]:
-            if w.get("idle"):
+            # Antigravity marks an unused model family idle even though its quotas are known.
+            if w.get("idle") and p["id"] != "antigravity":
                 continue
             remaining = w.get("remainingPercent")
             if remaining is None:
