@@ -314,8 +314,8 @@ struct MenuBarMetricWindowResolverTests {
         #expect(window?.resetDescription == "Gemini Pro")
     }
 
-    @Test
-    func `automatic metric preserves usable first by default and prioritizes exhausted lane when enabled`() {
+    @Test(arguments: [true, false])
+    func `automatic Antigravity prefers measured Gemini weekly and honors exhausted quota priority`(weeklyKnown: Bool) {
         let snapshot = UsageSnapshot(
             primary: RateWindow(usedPercent: 30, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
             secondary: RateWindow(usedPercent: 67, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
@@ -327,7 +327,8 @@ struct MenuBarMetricWindowResolverTests {
                 NamedRateWindow(
                     id: "antigravity-quota-summary-gemini-weekly",
                     title: "Gemini Models Weekly Limit",
-                    window: RateWindow(usedPercent: 30, windowMinutes: 10080, resetsAt: nil, resetDescription: nil)),
+                    window: RateWindow(usedPercent: 30, windowMinutes: 10080, resetsAt: nil, resetDescription: nil),
+                    usageKnown: weeklyKnown),
                 NamedRateWindow(
                     id: "antigravity-quota-summary-3p-5h",
                     title: "Claude and GPT models Five Hour Limit",
@@ -351,8 +352,8 @@ struct MenuBarMetricWindowResolverTests {
             supportsAverage: false,
             antigravityPrioritizeExhaustedQuotas: true)
 
-        #expect(defaultWindow?.remainingPercent == 29)
-        #expect(defaultWindow?.windowMinutes == 300)
+        #expect(defaultWindow?.remainingPercent == (weeklyKnown ? 70 : 29))
+        #expect(defaultWindow?.windowMinutes == (weeklyKnown ? 10080 : 300))
         #expect(optInWindow?.remainingPercent == 0)
         #expect(optInWindow?.windowMinutes == 300)
     }

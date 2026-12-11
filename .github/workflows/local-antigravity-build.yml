@@ -1,0 +1,55 @@
+name: Local Mac Antigravity OAuth build
+on:
+  push:
+    branches: [tmp/macos-antigravity-oauth-20261211-042626]
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: ${{ matrix.action }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        action: [tests, lint, package]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Select installed Xcode
+        shell: bash
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+          xcodebuild -version
+          swift --version
+      - name: Focused tests
+        if: matrix.action == 'tests'
+        run: |
+          source Scripts/test_environment.sh
+          swift test --filter 'MenuCardAntigravityTests|AntigravityOAuthCredentialsStoreTests|MenuBarMetricWindowResolverTests|UsageStoreMenuCardModelTests|AntigravityQuotaSummaryTests|StatusItemAnimationSignatureTests'
+      - name: SwiftFormat and SwiftLint
+        if: matrix.action == 'lint'
+        run: |
+          ./Scripts/install_lint_tools.sh swiftformat swiftlint
+          .build/lint-tools/bin/swiftformat Sources Tests --lint
+          .build/lint-tools/bin/swiftlint --strict --no-cache
+      - name: Package for Apple Silicon
+        if: matrix.action == 'package'
+        env:
+          CODEXBAR_SIGNING: adhoc
+          ARCHES: arm64
+        run: |
+          ./Scripts/package_app.sh release
+          codesign --verify --deep --strict CodexBar.app
+          ditto -c -k --keepParent CodexBar.app CodexBar-antigravity.zip
+          shasum -a 256 CodexBar-antigravity.zip > CodexBar-antigravity.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.action == 'package'
+        with:
+          name: CodexBar-antigravity-arm64
+          path: |
+            CodexBar-antigravity.zip
+            CodexBar-antigravity.sha256
+          if-no-files-found: error
+          retention-days: 3

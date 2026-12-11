@@ -17,7 +17,7 @@ public enum AntigravityProviderDescriptor {
             menuBarMetrics: ProviderMenuBarMetricCapabilities(
                 supported: [.automatic, .primary, .secondary],
                 namedExtras: [
-                    "antigravity-quota-summary-gemini-weekly": "Gemini weekly",
+                    self.geminiWeeklyWindowID: "Gemini weekly",
                     "antigravity-quota-summary-3p-weekly": "Claude/GPT weekly",
                 ]),
             credentials: self.credentials,
@@ -114,6 +114,7 @@ public enum AntigravityProviderDescriptor {
     static let noDataMessageKey = "antigravity_no_priced_token_history"
 
     private static let quotaSummaryPrefix = "antigravity-quota-summary-"
+    private static let geminiWeeklyWindowID = "antigravity-quota-summary-gemini-weekly"
     private static let compactFallbackPrefix = "antigravity-compact-fallback-"
 
     private static func semanticWindows(snapshot: UsageSnapshot) -> ProviderSemanticWindows {
@@ -169,6 +170,12 @@ public enum AntigravityProviderDescriptor {
                let ranked = self.rankedQuotaSummaryWindow(snapshot: context.snapshot, now: context.now)
             {
                 return .resolved(ranked)
+            }
+            if let weekly = context.snapshot.extraRateWindows?.first(where: {
+                $0.id == self.geminiWeeklyWindowID && $0.usageKnown &&
+                    $0.window.windowMinutes == 7 * 24 * 60 && $0.window.usedPercent.isFinite
+            }) {
+                return .resolved(weekly.window)
             }
             return .resolved(
                 self.mostConstrainedExtraWindow(snapshot: context.snapshot, prefix: self.quotaSummaryPrefix)

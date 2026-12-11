@@ -322,7 +322,7 @@ public enum AntigravityOAuthConfig {
     private static func binaryClient(in data: Data) -> AntigravityOAuthClient? {
         var firstClient: AntigravityOAuthClient?
         func word(_ offset: Int) -> UInt32 {
-            data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self).littleEndian }
+            Self.word(in: data, at: offset)
         }
         guard data.count >= 32, word(0) == 0xFEED_FACF,
               [0x0100_000C, 0x0100_0007].contains(word(4)),
@@ -351,50 +351,23 @@ public enum AntigravityOAuthConfig {
                 let length = Int(word(section + 40))
                 guard start >= commandsEnd, start <= textEnd, length <= textEnd - start else { return nil }
                 let intel = word(4) == 0x0100_0007
-                let marker = Data(intel ? [0x48, 0xC7, 0x40, 0x08] : [0x01, 0x08, 0x00, 0xA9])
-                var range = start..<(start + length)
-                while let match = data.range(of: marker, in: range) {
-                    range = match.upperBound..<range.upperBound
-                    let record = match.lowerBound - (intel ? 0 : 12)
-                    guard record >= start, record <= start + length - (intel ? 37 : 32) else { continue }
-                    /// __TEXT has an aligned VM base and file offset 0,
-                    /// so PC-relative addresses map to file offsets.
-                    func reference(_ offset: Int) -> (Int, Int)? {
-                        if intel {
-                            guard word(offset) & 0x00FF_FFFF == 0x000D_8D48 else { return nil }
-                            return (offset + 7 + Int(Int32(bitPattern: word(offset + 3))), 0)
-                        }
-                        let page = word(offset)
-                        let add = word(offset + 4)
-                        let count = word(offset + 8)
-                        guard offset % 4 == 0, page & 0x9F00_001F == 0x9000_0001,
-                              add & 0xFFC0_03FF == 0x9100_0021,
-                              count & 0xFFE0_001F == 0xD280_0002 else { return nil }
-                        let immediate = ((page >> 5) & 0x7FFFF) << 2 | ((page >> 29) & 3)
-                        let pages = Int(Int32(bitPattern: immediate << 11) >> 11)
-                        return (
-                            (offset & ~4095) + pages * 4096 + Int((add >> 10) & 4095),
-                            Int((count >> 5) & 0xFFFF))
-                    }
-                    let id: (Int, Int)
-                    let secret: (Int, Int)
-                    if intel {
-                        guard let idRef = reference(record + 8), let secretRef = reference(record + 26),
-                              data[record + 15..<record + 22] == Data([0x48, 0x89, 0x08, 0x48, 0xC7, 0x40, 0x18]),
-                              word(record + 33) == 0x1048_8948 else { continue }
-                        id = (idRef.0, Int(word(record + 4)))
-                        secret = (secretRef.0, Int(word(record + 22)))
-                    } else {
-                        guard let idRef = reference(record), let secretRef = reference(record + 16),
-                              word(record + 28) == 0xA901_0801 else { continue }
-                        id = idRef
-                        secret = secretRef
-                    }
-                    guard (30...256).contains(id.1), secret.1 == 35,
-                          id.0 >= commandsEnd, id.0 <= textEnd - id.1,
-                          secret.0 >= commandsEnd, secret.0 <= textEnd - secret.1,
-                          let clientID = String(data: data[id.0..<id.0 + id.1], encoding: .ascii),
-                          let clientSecret = String(data: data[secret.0..<secret.0 + secret.1], encoding: .ascii),
+                let records = intel
+                    ? Self.intelRecordCandidates(in: data, start: start, length: length)
+                    : Self.arm64RecordCandidates(in: data, start: start, length: length)
+                for record in records {
+                    guard let fields = intel
+                        ? Self.intelRecordFields(in: data, at: record)
+                        : Self.arm64RecordFields(in: data, at: record) else { continue }
+                    let (id, secret) = fields
+                    guard (30...256).contains(id.length), secret.length == 35,
+                          id.address >= commandsEnd, id.address <= textEnd - id.length,
+                          secret.address >= commandsEnd, secret.address <= textEnd - secret.length,
+                          let clientID = String(
+                              data: data[id.address..<id.address + id.length],
+                              encoding: .ascii),
+                          let clientSecret = String(
+                              data: data[secret.address..<secret.address + secret.length],
+                              encoding: .ascii),
                           clientID.range(
                               of: #"^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$"#,
                               options: .regularExpression) != nil,
@@ -408,6 +381,84 @@ public enum AntigravityOAuthConfig {
             }
         }
         return firstClient
+    }
+
+    private typealias BinaryStringField = (address: Int, length: Int)
+
+    private static func word(in data: Data, at offset: Int) -> UInt32 {
+        data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self).littleEndian }
+    }
+
+    private static func intelRecordCandidates(in data: Data, start: Int, length: Int) -> [Int] {
+        let marker = Data([0x48, 0xC7, 0x40, 0x08])
+        var records: [Int] = []
+        var range = start..<(start + length)
+        while let match = data.range(of: marker, in: range) {
+            range = match.upperBound..<range.upperBound
+            if match.lowerBound <= start + length - 37 { records.append(match.lowerBound) }
+        }
+        return records
+    }
+
+    /// Records begin 12 bytes before an offset-zero `stp`; Go may allocate any register pair to the fields.
+    private static func arm64RecordCandidates(in data: Data, start: Int, length: Int) -> [Int] {
+        data.withUnsafeBytes { raw in
+            var records: [Int] = []
+            var store = (start + 12 + 3) & ~3
+            while store <= start + length - 20 {
+                if raw.loadUnaligned(fromByteOffset: store, as: UInt32.self).littleEndian & 0xFFFF_8000
+                    == 0xA900_0000
+                {
+                    records.append(store - 12)
+                }
+                store += 4
+            }
+            return records
+        }
+    }
+
+    /// __TEXT has an aligned VM base and file offset 0, so PC-relative addresses map to file offsets.
+    private static func intelRecordFields(
+        in data: Data,
+        at record: Int) -> (id: BinaryStringField, secret: BinaryStringField)?
+    {
+        func word(_ offset: Int) -> UInt32 {
+            Self.word(in: data, at: offset)
+        }
+        func reference(_ offset: Int) -> Int? {
+            guard word(offset) & 0x00FF_FFFF == 0x000D_8D48 else { return nil }
+            return offset + 7 + Int(Int32(bitPattern: word(offset + 3)))
+        }
+        guard let id = reference(record + 8), let secret = reference(record + 26),
+              data[record + 15..<record + 22] == Data([0x48, 0x89, 0x08, 0x48, 0xC7, 0x40, 0x18]),
+              word(record + 33) == 0x1048_8948 else { return nil }
+        return ((id, Int(word(record + 4))), (secret, Int(word(record + 22))))
+    }
+
+    /// Matches `adrp xA; add xA, xA; movz xB, #len; stp xA, xB, [xBase, #slot*16]` for ID then secret.
+    private static func arm64RecordFields(
+        in data: Data,
+        at record: Int) -> (id: BinaryStringField, secret: BinaryStringField)?
+    {
+        func field(_ offset: Int, slot: UInt32) -> (field: BinaryStringField, base: UInt32)? {
+            let page = Self.word(in: data, at: offset)
+            let add = Self.word(in: data, at: offset + 4)
+            let count = Self.word(in: data, at: offset + 8)
+            let store = Self.word(in: data, at: offset + 12)
+            let pointer = page & 0x1F
+            guard offset % 4 == 0, page & 0x9F00_0000 == 0x9000_0000,
+                  add & 0xFFC0_0000 == 0x9100_0000, add & 0x1F == pointer, (add >> 5) & 0x1F == pointer,
+                  count & 0xFFE0_0000 == 0xD280_0000,
+                  store & 0xFFC0_0000 == 0xA900_0000, (store >> 15) & 0x7F == slot * 2,
+                  store & 0x1F == pointer, (store >> 10) & 0x1F == count & 0x1F else { return nil }
+            let immediate = ((page >> 5) & 0x7FFFF) << 2 | ((page >> 29) & 3)
+            let pages = Int(Int32(bitPattern: immediate << 11) >> 11)
+            let address = (offset & ~4095) + pages * 4096 + Int((add >> 10) & 4095)
+            return ((address, Int((count >> 5) & 0xFFFF)), (store >> 5) & 0x1F)
+        }
+        guard let id = field(record, slot: 0), let secret = field(record + 16, slot: 1),
+              id.base == secret.base else { return nil }
+        return (id.field, secret.field)
     }
 }
 

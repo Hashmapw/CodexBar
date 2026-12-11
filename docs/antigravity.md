@@ -169,7 +169,7 @@ be polled within the readiness deadline.
 
 - OAuth refresh form-encodes credential values, preserving literal plus signs, separators, and percent escapes.
 - Login still uses Antigravity's Google OAuth client, discovered from `Antigravity.app` or overridden with `ANTIGRAVITY_OAUTH_CLIENT_ID` and `ANTIGRAVITY_OAUTH_CLIENT_SECRET`.
-- Discovery reads the ID and secret initialized together in the language server's OAuth configuration. Antigravity 2.19.1 on Apple Silicon and Intel stores two clients in separately pooled strings; their order does not identify a pair. Among recognized records, CodexBar prefers the client used by agy's consumer sign-in, then falls back to the first matched record. Older artifacts with a single pair remain supported; ambiguous artifacts without a recognized record are rejected.
+- Discovery reads the ID and secret initialized together in the language server's OAuth configuration. Antigravity 2.19.1 on Apple Silicon and Intel stores two clients in separately pooled strings; their order does not identify a pair. Apple Silicon builds may store the fields through any register pair (2.39.0 moved from `x1`/`x2` to `x5`/`x6`), so arm64 matching checks instruction shape and field slots, not fixed registers. Among recognized records, CodexBar prefers the client used by agy's consumer sign-in, then falls back to the first matched record. Older artifacts with a single pair remain supported; ambiguous artifacts without a recognized record are rejected.
 - Accounts previously signed in with the other client may receive `GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT` with no current tier or project. Without a saved project, CodexBar asks you to sign in again instead of displaying placeholder 100% quotas. Refresh tokens remain bound to their original client; discovery does not migrate an existing grant. The Hub request User-Agent is independent of this OAuth client selection.
 - If discovery fails or Google rejects the client with `invalid_client`, update Antigravity or set both overrides to a matching client ID and secret before retrying. These failures do not add or replace a saved account.
 - A successful login writes the latest shared credentials to `~/.codexbar/antigravity/oauth_creds.json` and upserts a token-account entry for the Google account.
@@ -342,7 +342,9 @@ Quota values, account ownership, and family selection remain unchanged.
   - Render `Gemini Session`, `Gemini Weekly`, `Claude + GPT Session`, and `Claude + GPT Weekly` as named windows.
   - Keep Antigravity's bucket description as reset prose; use its explicit `window` cadence, falling back to the
     bucket ID/display name only when the cadence is absent.
-  - Use the most constrained known bucket as the compact/menu-bar metric.
+  - The automatic menu-bar percentage prefers the measured Gemini weekly bucket. If it is unavailable,
+    automatic selection falls back to the existing quota ranking. The explicit exhausted-quota priority
+    still takes precedence when enabled.
 - Legacy user-facing quota groups:
   - `Gemini` groups Gemini Pro and Gemini Flash text models.
   - `Claude + GPT` groups Claude text models and GPT/GPT-OSS text models.
@@ -385,10 +387,11 @@ Quota values, account ownership, and family selection remain unchanged.
   a missing or unknown family allowance hides only its token, without substituting its session quota or the
   other family's weekly quota. The existing **Weekly %** token still shows the most constrained family.
 - Antigravity reports every model family the plan covers, so an account that only uses Gemini still receives a
-  Claude/GPT pair pinned at 0%. Menu cards and widgets hide a family once every lane in it reports known zero usage.
-  A family with unknown usage stays visible, and every family remains visible when all are untouched, for example
+  Claude/GPT pair pinned at 0%. Menu cards keep every family, including an untouched one, because its full
+  allowance is still usable. Widgets hide a family once every lane in it reports known zero usage. There, a family with
+  unknown usage stays visible, and every family remains visible when all are untouched, for example
   right after a weekly reset. Provider details is the diagnostic surface and always lists every family, the same
-  principle it already applies to cost data. The filter is display-only: the snapshot, raw CLI JSON, and menu-bar
+  principle it already applies to cost data. The widget filter is display-only: the snapshot, raw CLI JSON, and menu-bar
   ranking still see every window, and menu-bar selection ranks by highest used, so an untouched family never wins.
 - The dashboard-v1 payload keeps every family for its script clients and marks the lanes of an untouched family with
   `idle` instead. The `codexbar serve` web UI skips those rows, so the web card matches the menu without repeating

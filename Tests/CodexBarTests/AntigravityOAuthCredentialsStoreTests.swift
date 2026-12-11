@@ -47,6 +47,25 @@ struct AntigravityOAuthCredentialsStoreTests {
         #expect(AntigravityOAuthConfig.parseClient(fromInstalledArtifactData: data) == consumer)
     }
 
+    @Test(arguments: [false, true])
+    func `oauth discovery pairs arm64 fields stored through any register pair as in Antigravity 2_39`(
+        consumerFirst: Bool)
+    {
+        let other = AntigravityOAuthClient(
+            clientID: self.googleClientID("hub"),
+            clientSecret: self.googleClientSecret(repeating: "a"))
+        let consumer = AntigravityOAuthClient(
+            clientID: AntigravityOAuthConfig.consumerClientID,
+            clientSecret: self.googleClientSecret(repeating: "b"))
+        let data = self.binaryFixture(
+            clients: consumerFirst ? [consumer, other] : [other, consumer],
+            intel: false,
+            reverseSecrets: true,
+            arm64Registers: (5, 6))
+
+        #expect(AntigravityOAuthConfig.parseClient(fromInstalledArtifactData: data) == consumer)
+    }
+
     @Test(arguments: ["expiry_date", "expiresAt"], ["1700000000000", "1700000000000.5", "null"])
     func `credential expiry accepts integer fractional and absent JSON numbers`(key: String, value: String) throws {
         let data = Data("{\"\(key)\":\(value)}".utf8)
@@ -122,7 +141,8 @@ struct AntigravityOAuthCredentialsStoreTests {
     private func binaryFixture(
         clients: [AntigravityOAuthClient],
         intel: Bool,
-        reverseSecrets: Bool = false) -> Data
+        reverseSecrets: Bool = false,
+        arm64Registers: (pointer: UInt32, count: UInt32) = (1, 2)) -> Data
     {
         var data = Data(repeating: 0, count: 16384)
         func word(_ offset: Int, _ value: UInt32) {
@@ -165,13 +185,14 @@ struct AntigravityOAuthCredentialsStoreTests {
                 word(instruction + 29, UInt32(secret - instruction - 33))
                 bytes(instruction + 33, [0x48, 0x89, 0x48, 0x10])
             } else {
+                let (pointer, count) = arm64Registers
                 for (field, address, length) in [(0, id, client.clientID.utf8.count), (1, secret, 35)] {
                     let offset = instruction + field * 16
                     let pages = UInt32((address >> 12) - (offset >> 12))
-                    word(offset, 0x9000_0001 | (pages & 3) << 29 | (pages >> 2) << 5)
-                    word(offset + 4, 0x9100_0021 | UInt32(address & 4095) << 10)
-                    word(offset + 8, 0xD280_0002 | UInt32(length) << 5)
-                    word(offset + 12, field == 0 ? 0xA900_0801 : 0xA901_0801)
+                    word(offset, 0x9000_0000 | pointer | (pages & 3) << 29 | (pages >> 2) << 5)
+                    word(offset + 4, 0x9100_0000 | pointer | pointer << 5 | UInt32(address & 4095) << 10)
+                    word(offset + 8, 0xD280_0000 | count | UInt32(length) << 5)
+                    word(offset + 12, 0xA900_0000 | UInt32(field * 2) << 15 | count << 10 | pointer)
                 }
             }
         }
